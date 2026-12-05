@@ -17,7 +17,7 @@ from aioquic.quic.events import StopSendingReceived, StreamDataReceived, StreamR
 from wireless_rtc.isr.logic import ClientBook, ServerBook, REASONS, STALE_AT_SERVER, SUPERSEDED
 from wireless_rtc.isr.sim_quic import CLIENT, SERVER, SimQuic
 
-HEADER = struct.Struct("!IIIB")      # request_id, tick, frame bytes (incl. header), kind
+HEADER = struct.Struct("!IiIB")      # request_id, tick (signed: warm-up ticks are negative), frame bytes, kind
 KIND_REQUEST, KIND_REPLY, KIND_BUSY = 1, 2, 3
 BUSY_BYTES = 64
 

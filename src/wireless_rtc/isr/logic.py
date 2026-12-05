@@ -47,7 +47,7 @@ class ClientBook:
     horizon: int = 8                # actions per chunk
     upload_deadline_ms: float = 40.0
     requests: dict = field(default_factory=dict)
-    adopted_tick: int = -1
+    adopted_tick: int = -10**9     # warm-up requests use negative ticks
 
     def __post_init__(self):
         if self.mode not in MODES:
@@ -133,7 +133,7 @@ class ServerBook:
     """Single inference slot, busy rejection, no queue (section 4)."""
     mode: str
     busy: bool = False
-    newest_tick: int = -1
+    newest_tick: int = -10**9      # warm-up requests use negative ticks
     sending: dict = field(default_factory=dict)   # request_id -> tick of replies in transit
 
     def arrived(self, tick):

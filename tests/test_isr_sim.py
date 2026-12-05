@@ -63,6 +63,30 @@ class RunEpisodeTest(unittest.TestCase):
             self.assertGreaterEqual(x["upload_ms"], 12.5 - 1e-6)
         self.assertAlmostEqual(r["reply_age_mean_ms"], sum(x["age_ms"] for x in adopted) / len(adopted))
 
+    def test_warmup_is_network_only_and_excluded_from_statistics(self):
+        from wireless_rtc.isr.sim_quic import PerfectLink
+        calls = []
+
+        def policy(observation, previous, d, end, tick):
+            calls.append(tick)
+            return [[float(tick)]] * 8
+
+        def step(state, action):
+            return [state + 1.0], state + 1, False, state + 1 >= 100
+
+        from wireless_rtc.isr.sim_run import run_episode
+        cold = run_episode(PerfectLink(12.5), "or", policy, step, [0.0], 0, [[0.0]] * 8, 10000.0, 100)
+        calls.clear()
+        warm = run_episode(PerfectLink(12.5), "or", policy, step, [0.0], 0, [[0.0]] * 8, 10000.0, 100,
+                           warmup_ms=5000.0)
+        self.assertTrue(all(t >= 0 for t in calls))                 # policy never called for warm-up
+        self.assertEqual(warm["requests"], cold["requests"])       # same cadence inside the episode
+        self.assertEqual(warm["steps"], 100)
+        self.assertTrue(all(r["obs_tick"] >= 0 for r in warm["replies"]))
+        self.assertEqual(warm["inferences"], warm["requests"])
+        # with history, the first prediction is the measured ~35 ms (2 ticks), not the 60 ms default (3 ticks)
+        self.assertEqual(warm["d_errors"][0], cold["d_errors"][0] + 1)
+
     def test_random_loss_link(self):
         from wireless_rtc.isr.sim_quic import PerfectLink
         from wireless_rtc.isr.sim_run import RandomLossLink

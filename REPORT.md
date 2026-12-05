@@ -165,7 +165,7 @@ Kinetix 策略（真实推理） ─ 单槽推理服务器 ─ QUIC 服务端 �
 - 用一个事件堆（按时间排序）驱动：数据包到达、应用事件（如“推理完成”）、连接计时器。
 - 每个发出的数据包经过 `link.fate()`，并且同一方向强制先进先出。
 - 主时钟用**秒**：计时器换算成毫秒再换回来，会差 2e-16 s，aioquic 认为还没到期就不处理，导致死循环。
-- 每个 episode 新建连接：开始前 1 s 在无丢包链路上完成握手（单向 12.5 ms），然后切换到 trace。
+- 每个 trial 新建连接：在预热开始前 1 s，在无丢包链路上完成握手（单向 12.5 ms），然后切换到 trace。
 
 **客户端和服务器规则**（`sim_endpoints.py` 204 行，`logic.py` 196 行）
 
@@ -209,40 +209,47 @@ Kinetix 策略（真实推理） ─ 单槽推理服务器 ─ QUIC 服务端 �
 
 另外统计**严重迟到**的回复占比：回复延迟比“trace 的最小 RTT 中位数 + 推理时间”多出 40 ms 以上。
 
-**人为丢包**
+**预热**
 
-在宿舍 trace 上，每个数据包（两个方向独立）再以概率 p 随机丢弃，p 取 1 %、2 %、5 %，用来单独展示“单个包丢失、需要重传”的情况。丢包随机数按 (episode 种子, 条件名) 播种，所有方法相同。由于各方法发出的包不同，实际丢掉的包在统计上相同，但不会逐包一致。
+真实的机器人会一直连着服务器。为了模拟这种状态，每个 trial 开始前 5 s，同一种方法就按自己的节奏发请求。预热期间的请求只走网络：不带观测、不推理、回复也不执行，也不计入任何统计。它的作用是让 QUIC 的状态（RTT 估计、拥塞窗口）和延迟预测进入稳定状态。
+
+**Trial**
+
+- 一个 trial = (条件, 任务, 起点 e)。每个 trial 里，所有方法各跑一个 episode，网络窗口和种子都相同，因此可以按 trial 逐对比较。
+- 种子 = 42 + e。
+- 起点 = e × 5 s，覆盖整段 trace，每个窗口只用一次。每段 900 s 的 trace 得到 178 个 trial。
+- episode 开始时刻 = 起点 + 1 s 握手 + 5 s 预热。
+- 三个任务的 episode 实测都很短：平均 51–67 步，也就是 1–1.5 s，最长 256 步（5.1 s）。
 
 **实验配置**（`configs/isr_sim.json`）
 
-- 条件：
-  - `strong`：宿舍 A 段；
-  - `walking`：走廊 A 段，两段各 900 s；
-  - `strong_loss1` / `strong_loss2` / `strong_loss5`：宿舍 A 段加 1 % / 2 % / 5 % 随机丢包。
-- 任务：catcher_v3、hard_lunar_lander、mjc_walker。
-- 每种方法 100 个 episode：
-  - 种子 = 42 + e；
-  - 起点 = (e × 7.919 s) mod (trace 长度 − episode 长度) + 1 s；
-  - 所有方法使用相同的种子和起点。
+- 条件：`strong`（宿舍 A 段）、`walking`（走廊 A 段），各 900 s。
+- 任务：Kinetix 全部 12 个关卡：grasp_easy、catapult、cartpole_thrust、hard_lunar_lander、mjc_half_cheetah、mjc_swimmer、mjc_walker、h17_unicycle、chain_lander、catcher_v3、trampoline、car_launch。每个关卡使用官方 epoch-24 checkpoint。
 - 方法：B0、OR、ISR_A、ISR（s_min = 4），以及各自固定 d = 4 的版本。
-- 输出：
-  - `episodes.csv`：每个 episode 一行，包括成功与否、stall、执行时年龄直方图、平均回复年龄、请求结果；
-  - `replies.csv`：每个请求一行，包括全部时间点、最终结果（采用 / 备用采用 / 不兼容 / 过期 / 被拒绝 / 被取消 / 无回复）、回复年龄及其构成；
-  - `summary.csv`：每个 (条件, 方法, 任务) 一行，包括成功率、stall %、执行时年龄均值 / p95 / p99、回复年龄 p50 / p95 / p99、各构成部分的均值和 p95、严重迟到 %、每秒请求数、服务器拒绝 %、浪费的推理 %、d 低估 %、上行字节数。
+- 规模：2 个条件 × 12 个任务 × 8 种方法 × 178 个 trial = 34,176 个 episode。
+
+**人为丢包**（`configs/isr_sim_loss.json`，后续再跑）
+
+在宿舍 trace 上，每个数据包（两个方向独立）再以概率 p 随机丢弃，p 取 1 %、2 %、5 %，用来单独展示“单个包丢失、需要重传”的情况。丢包随机数按 (episode 种子, 条件名) 播种，所有方法相同。由于各方法发出的包不同，实际丢掉的包在统计上相同，但不会逐包一致。
+
+**输出**
+- `episodes.csv`：每个 episode 一行，包括成功与否、stall、执行时年龄直方图、平均回复年龄、请求结果。
+- `replies.csv`：每个请求一行，包括全部时间点、最终结果（采用 / 备用采用 / 不兼容 / 过期 / 被拒绝 / 被取消 / 无回复）、回复年龄及其构成。
+- `summary.csv`：每个 (条件, 方法, 任务) 一行，包括成功率、stall %、执行时年龄均值 / p95 / p99、回复年龄 p50 / p95 / p99、各构成部分的均值和 p95、严重迟到 %、每秒请求数、服务器拒绝 %、浪费的推理 %、d 低估 %、上行字节数。
 
 **运行**（GPU 服务器；每个任务一个进程）
 
 ```bash
 CUDA_VISIBLE_DEVICES=2 PYTHONPATH=src python -m wireless_rtc.isr.sim_run --config configs/isr_sim.json \
     --tasks catcher_v3 --output-root runs/isr-sim --tag catcher_v3
-python -m wireless_rtc.isr.sim_run --merge runs/isr-sim/<三个 run> --output-root runs/isr-sim --tag merged
+python -m wireless_rtc.isr.sim_run --merge runs/isr-sim/<各任务的 run> --output-root runs/isr-sim --tag merged
 python -m wireless_rtc.isr.sim_validate runs/final/packet-trace/strong/test/strong-desk-phaseb-* \
     runs/final/packet-trace/walking/test/hallway-*            # 复现上面的对比
 ```
 
-每个 episode 约 2 s。
+每个 episode 约 0.5–2 s（含预热）。
 
-**测试**：`python -m unittest tests.test_isr_logic tests.test_packet_trace tests.test_live_quic tests.test_isr_sim`，共 27 个。
+**测试**：`python -m unittest tests.test_isr_logic tests.test_packet_trace tests.test_live_quic tests.test_isr_sim`，共 28 个。
 
 **当前状态和已知限制**
 

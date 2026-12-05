@@ -4,18 +4,17 @@
   "base_dir": "..",
   "conditions": {
     "strong": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a"},
-    "walking": {"trace": "runs/final/packet-trace/walking/test/hallway-20261205-153003-504847Z/phase_a"},
-    "strong_loss1": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.01},
-    "strong_loss2": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.02},
-    "strong_loss5": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.05}
+    "walking": {"trace": "runs/final/packet-trace/walking/test/hallway-20261205-153003-504847Z/phase_a"}
   },
-  "tasks": ["catcher_v3", "hard_lunar_lander", "mjc_walker"],
+  "tasks": ["grasp_easy", "catapult", "cartpole_thrust", "hard_lunar_lander", "mjc_half_cheetah", "mjc_swimmer",
+            "mjc_walker", "h17_unicycle", "chain_lander", "catcher_v3", "trampoline", "car_launch"],
   "checkpoint_dir": "checkpoints/24/policies",
   "seed": 42,
-  "episodes": 100,
+  "episodes": "all",
+  "offset_stride_s": 5,
+  "warmup_s": 5,
   "control_ms": 20,
   "service_ms": 10,
-  "offset_stride_s": 7.919,
   "methods": {
     "B0": {"mode": "b0", "s_min": 4},
     "OR": {"mode": "or", "s_min": 4},

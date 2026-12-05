@@ -4,7 +4,9 @@ from pathlib import Path
 
 
 TASKS = {name:f"worlds/l/{name}.json" for name in (
-    "grasp_easy", "cartpole_thrust", "catcher_v3", "hard_lunar_lander", "mjc_walker")}
+    "grasp_easy", "cartpole_thrust", "catcher_v3", "hard_lunar_lander", "mjc_walker",
+    # the remaining levels of the upstream 12-level Kinetix benchmark (vendor/rtc-kinetix eval_flow.py)
+    "catapult", "mjc_half_cheetah", "mjc_swimmer", "h17_unicycle", "chain_lander", "trampoline", "car_launch")}
 
 
 def level_sha256(path):

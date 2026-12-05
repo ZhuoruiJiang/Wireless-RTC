@@ -66,9 +66,16 @@ class Predictor:
 
 def run_episode(link, method, policy, step, observation, state, initial_actions, start_ms, max_steps,
                 control_ms=20.0, service_ms=10.0, s_min=4, predictor_spec=None, action_ranges=None,
-                loss_timeout_ticks=None):
+                loss_timeout_ticks=None, warmup_ms=0.0):
     """One episode. policy(observation, previous, d, end, tick) -> chunk; step(state, action) ->
-    (observation, state, success, done). Returns a result dict."""
+    (observation, state, success, done). Returns a result dict.
+
+    warmup_ms: before the episode starts (at start_ms), the method sends requests at
+    its own cadence for this long, over the same trace, so that QUIC (RTT estimate,
+    congestion window) and the delay predictor are in steady state, as for a robot
+    that is always connected. Warm-up requests carry no observation, run no policy
+    and are never executed; they are excluded from all statistics except that the
+    predictor and transport keep their history."""
     mode = method
     horizon, action_dim = len(initial_actions), len(initial_actions[0])
     zero = [0.] * action_dim
@@ -92,6 +99,9 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
         executing chunk switches at once; an unexpired reply built on another chunk
         is kept as a backup (newest wins) and used only if the executing chunk runs out."""
         flight = flights[rid]
+        if flight.get("warmup"):
+            flight["outcome"] = "warmup"
+            return False
         if kind == "busy":
             flight["outcome"] = "busy"
             return False
@@ -114,17 +124,24 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             sim_state["backup"] = None
         return True
 
+    late_warmup = [0]                           # warm-up requests served after the episode started
+
     def infer(payload):
+        if payload is None:                     # warm-up request
+            late_warmup[0] += current["tick"] >= 0
+            return None, REPLY_BYTES
         obs, previous, d, end, tick = payload
         return policy(obs, previous, d, end, tick), REPLY_BYTES
 
+    warm_ticks = int(round(warmup_ms / control_ms))
     ep = SimEndpoints(link, mode, infer=infer, on_reply=on_reply, service_ms=service_ms, horizon=horizon,
-                      start_ms=start_ms, control_ms=control_ms)
+                      start_ms=start_ms - warm_ticks * control_ms, control_ms=control_ms)
     predictor = Predictor(**(predictor_spec or {}))
     age_hist = [0] * (horizon + 1)      # index = observation age at execution; last = stall
     jumps = []
     previous_action, previous_empty, previous_origin = None, True, None
-    last_sent, rid, solved, tick = -10**9, 0, False, 0
+    last_sent, rid, solved, tick = -10**9, 0, False, -warm_ticks
+    episode_requests = 0
     while tick < max_steps:
         t = start_ms + tick * control_ms
         current["tick"] = tick
@@ -148,15 +165,27 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             send = not ep.book.live() and tick >= last_sent + s_min
         else:
             send = tick >= last_sent + s_min
-        if send:
+        if tick == 0:                          # episode starts: statistics from here on
+            base_counts, base_transport = dict(ep.counts), ep.transport_stats()
+        if send and tick < 0:                  # warm-up request: network only
+            rid += 1
+            flights[rid] = dict(sent=tick, base=None, d=0, warmup=True)
+            predictor.sent(rid)
+            ep.send(rid, tick, None, REQUEST_BYTES)
+            last_sent = tick
+        elif send:
             raw_d = predictor.steps(ep.book, t, control_ms)
             d = min(raw_d, runway)
             previous = chunk[offset:] + [zero] * (horizon - runway) if runway else [zero] * horizon
             rid += 1
+            episode_requests += 1
             flights[rid] = dict(sent=tick, base=origin, d=d)
             predictor.sent(rid)
             ep.send(rid, tick, (observation, previous, d, runway, tick), REQUEST_BYTES)
             last_sent = tick
+        if tick < 0:
+            tick += 1
+            continue
         empty = not 0 <= offset < horizon
         action = zero if empty else list(chunk[offset])
         age_hist[horizon if empty else offset] += 1
@@ -173,20 +202,25 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             break
     states = {}
     for r in ep.book.requests.values():
+        if flights[r.request_id].get("warmup"):
+            continue
         key = r.state + (f":{r.reason}" if r.reason else "")
         states[key] = states.get(key, 0) + 1
-    replies = reply_records(flights, ep, start_ms, control_ms)
+    episode_flights = {k: f for k, f in flights.items() if not f.get("warmup")}
+    replies = reply_records(episode_flights, ep, start_ms, control_ms)
     adopted = [r for r in replies if r["outcome"] in ("adopted", "backup_adopted")]
     executed = sum(age_hist[:-1])
+    since = lambda key: ep.counts.get(key, 0) - base_counts.get(key, 0)
+    transport = {k: v - base_transport[k] for k, v in ep.transport_stats().items()}
     return dict(success=bool(solved), steps=tick, stall_ticks=age_hist[horizon], age_hist=age_hist,
                 exec_age_mean_ticks=(sum(i * n for i, n in enumerate(age_hist[:-1])) / executed) if executed else None,
                 adopted_replies=len(adopted),
                 reply_age_mean_ms=(sum(r["age_ms"] for r in adopted) / len(adopted)) if adopted else None,
-                requests=rid, inferences=ep.counts.get("inferences", 0),
-                wasted_inferences=ep.counts.get("inferences", 0) - counts["switches"] - counts["backup_switches"],
-                server_busy=ep.counts.get("server_busy", 0), server_stale=ep.counts.get("server_stale", 0),
+                requests=episode_requests, inferences=since("inferences") - late_warmup[0],
+                wasted_inferences=since("inferences") - late_warmup[0] - counts["switches"] - counts["backup_switches"],
+                server_busy=since("server_busy"), server_stale=since("server_stale"),
                 request_states=states, d_errors=d_errors, jumps=jumps, replies=replies,
-                **counts, **ep.transport_stats())
+                **counts, **transport)
 
 
 REPLY_FIELDS = ("request_id", "obs_tick", "outcome", "sent_ms", "server_arrival_ms", "server_decision",
@@ -246,9 +280,13 @@ def reply_records(flights, ep, start_ms, control_ms):
 # ------------------------------------------------------------------ experiment
 
 def episode_offsets(duration_ms, episodes, episode_ms, stride_ms):
+    """Trace offsets of the trials. episodes="all": one trial every stride_ms over the
+    whole trace (each window used once); an integer n: n trials, wrapping around."""
     span = duration_ms - episode_ms
     if span <= 0:
         raise ValueError("Trace is shorter than one episode")
+    if episodes == "all":
+        return [e * stride_ms for e in range(int(span // stride_ms) + 1)]
     return [(e * stride_ms) % span for e in range(episodes)]
 
 
@@ -295,6 +333,8 @@ def validate_config(config):
             raise ValueError(f"Condition {name}: random_loss must be in [0, 1)")
     if any(t not in TASKS for t in config["tasks"]):
         raise ValueError("Unknown task in config")
+    if config["episodes"] != "all" and (type(config["episodes"]) is not int or config["episodes"] < 1):
+        raise ValueError('episodes must be a positive integer or "all"')
     for name, spec in config["methods"].items():
         if spec.get("mode") not in METHOD_MODES:
             raise ValueError(f"Method {name}: mode must be one of {METHOD_MODES}")
@@ -420,6 +460,7 @@ def run(config, config_path, output):
     save = lambda: (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     save()
     control_ms = config.get("control_ms", 20.0)
+    warmup_ms = config.get("warmup_s", 0.0) * 1000
     reply_stats = ReplyStats({name: traces[c["trace"]].stats()["base_rtt_ms"]["p50"] + service_ms
                               for name, c in conditions.items()})
     rows, started = [], time.time()
@@ -435,10 +476,11 @@ def run(config, config_path, output):
             save()
             for trace_name, cond in conditions.items():
                 trace_link = traces[cond["trace"]]
-                offsets = episode_offsets(trace_link.duration_ms, config["episodes"], max_steps * control_ms + 2000,
+                offsets = episode_offsets(trace_link.duration_ms, config["episodes"],
+                                          max_steps * control_ms + 2000 + warmup_ms,
                                           config.get("offset_stride_s", 7.919) * 1000)
                 for method, spec in config["methods"].items():
-                    for episode in range(config["episodes"]):
+                    for episode in range(len(offsets)):
                         seed = (config["seed"] + episode) % 2**32
                         link = (RandomLossLink(trace_link, cond["random_loss"], hash_seed(seed, trace_name))
                                 if cond["random_loss"] > 0 else trace_link)
@@ -462,10 +504,10 @@ def run(config, config_path, output):
                             return np.asarray(obs).tolist(), state, bool(info.get("success", reward > 0)), bool(done)
 
                         result = run_episode(link, spec["mode"], policy, step, np.asarray(obs).tolist(), state,
-                                             initial["actions"], offsets[episode] + 1000.0, max_steps,
+                                             initial["actions"], offsets[episode] + 1000.0 + warmup_ms, max_steps,
                                              control_ms=control_ms, service_ms=service_ms,
                                              s_min=spec.get("s_min", 4), predictor_spec=spec.get("predictor"),
-                                             action_ranges=action_ranges)
+                                             action_ranges=action_ranges, warmup_ms=warmup_ms)
                         replies = result.pop("replies")
                         append_replies(output / "replies.csv", (trace_name, method, task), episode, replies)
                         reply_stats.add((trace_name, method, task), replies)
@@ -544,7 +586,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config")
     parser.add_argument("--merge", nargs="+", metavar="RUN_DIR", help="Summarise completed runs together")
-    parser.add_argument("--episodes", type=int)
+    parser.add_argument("--episodes", type=int, help="Override: this many trials (default from config)")
+    parser.add_argument("--offset-stride-s", type=float, help="Override the spacing of trial start points")
     parser.add_argument("--tasks", nargs="+")
     parser.add_argument("--traces", "--conditions", dest="traces", nargs="+",
                         help="Run only these configured conditions")
@@ -563,6 +606,8 @@ def main(argv=None):
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
     if args.episodes is not None:
         config["episodes"] = args.episodes
+    if args.offset_stride_s is not None:
+        config["offset_stride_s"] = args.offset_stride_s
     cond_key = "conditions" if "conditions" in config else "traces"
     for key, value in (("tasks", args.tasks), (cond_key, args.traces), ("methods", args.methods)):
         if value:
