@@ -11,7 +11,8 @@ laptop; the server is the Dallas Linode (45.56.67.233), which is reachable over 
 | A | 15 min | 64 B probes every 5 ms in **both** directions (independent schedules), plus a 5.6 KB request (5 datagrams) every 40 ms up and a 1.2 KB reply every 40 ms down | The trace that drives the simulator: per-packet loss and one-way delay, per direction |
 | B | 5 min | The 5 ms probes in both directions, plus live QUIC **OR** (one shared stream) and **ISR** (stream per request, freshness-first cancellation), each a 5.6 KB request every 40 ms, 10 ms server hold, 1.2 KB reply | Checking the simulator against what QUIC really did on the same link |
 
-Also: Wi-Fi telemetry every 500 ms, TCP/CPU/AC counters every 5 s, environment snapshots
+In phase B the 5 ms probes run in a separate process, so pauses of the QUIC process
+cannot stall the trace. Also: Wi-Fi telemetry every 500 ms, TCP/CPU/AC counters every 5 s, environment snapshots
 before and after, the WLAN event log (laptop identifiers removed). Server logs are
 fetched over SSH at the end. A preflight check stops immediately if the UDP server, the
 QUIC server or SSH to the server is not reachable.
@@ -67,7 +68,7 @@ manifest is marked `interrupted`.
 | `manifest.json` | Settings, notes, flows, session ids, which server logs were fetched, QUIC summary |
 | `phase_a/packets_up.csv`, `packets_down.csv` | One row per datagram sent: flow, seq, fragment, send time, receive time (empty if lost), one-way delay excess |
 | `phase_a/client_*.csv`, `server_*.csv` | Raw send and arrival logs of both sides |
-| `phase_b/...` | Same for the probes, plus `quic_client.csv` (events), `quic_requests.csv` (every request's fate), `quic_server.csv`, `qlog/{or,isr}/*.qlog.gz` |
+| `phase_b/...` | Same for the probes, plus `quic_client.csv` (events), `quic_requests.csv` (every request's fate), `quic_server.csv`, `qlog/{or,isr}/*.sqlog.gz` (qlog JSON-SEQ, streamed while recording) |
 | `wifi.csv`, `counters.csv`, `environment_*.json`, `wlan_events.txt` | Telemetry and environment |
 | `summary.json` | Loss, loss bursts, one-way delay excess and silences per flow and direction; QUIC outcome per mode |
 

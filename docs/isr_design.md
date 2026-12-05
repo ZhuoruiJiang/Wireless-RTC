@@ -51,10 +51,14 @@ A request is *live* until it is answered, cancelled or expired.
    adopted, every live request j < k is cancelled in both directions
    (`reset_stream` for any unfinished upload, `stop_stream` for its reply).
 2. **Stuck uploads are abandoned when a new request is sent.** When request k is
-   sent, any live request j < k whose upload is not fully acknowledged after
-   `upload_deadline_ms = 40` is reset. A 5.6 KB upload normally completes in a few
-   milliseconds; still unacknowledged after one request period means it is waiting
-   for a retransmission, and request k will usually reach the server first.
+   sent, any live request j < k whose upload is not fully acknowledged after the
+   upload deadline is reset. The deadline is the transport's probe timeout without
+   backoff, smoothed RTT + max(4 x RTT variance, 1 ms) + the peer's max ACK delay,
+   with a floor of 40 ms: past that point QUIC itself would retransmit, so the upload
+   is waiting for recovery and request k will usually reach the server first.
+   A fixed 40 ms is too tight on a real path: on the Dallas server (RTT ~30 ms) the
+   ACK of a request's last packet normally arrives with the reply, RTT + inference
+   (~40 ms) after sending, and a fixed deadline cancelled healthy requests.
 3. **Expired requests are cancelled.** When observation_tick + H <= current tick,
    the reply can no longer be executed; cancel it with `EXPIRED`.
 4. **Out-of-order replies.** A reply whose request is older than the adopted chunk's

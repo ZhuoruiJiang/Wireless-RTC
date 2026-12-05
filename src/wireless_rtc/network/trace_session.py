@@ -57,6 +57,29 @@ def preflight(server, udp_port, quic_port, ssh_target, server_log_root, quic=Tru
     print(f"  server logs reachable over SSH ({ssh_target})", flush=True)
 
 
+def _phase_b_probes(server, udp_port, duration_s, folder, session):
+    """Entry point of the separate phase-B probe process."""
+    try:
+        pt.run_client((server, udp_port), pt.SMALL_FLOWS, duration_s, folder, session=session,
+                      progress=lambda el, sent, got: print(
+                          f"  phase B probes: {el:.0f} s, sent {sent}, received {got}", flush=True))
+    except KeyboardInterrupt:
+        pass
+
+
+WARMUP_S = 10
+PROBE_LEAD_S = 3
+
+
+def warm_up(server, udp_port, folder, seconds=WARMUP_S):
+    """Probe traffic before a phase. After a quiet period (e.g. the environment
+    snapshot) the Wi-Fi adapter delivered packets in ~80 ms clumps for several
+    seconds; this traffic wakes it so the phase itself starts in steady state.
+    The warm-up packets are kept in their own folder and not analysed."""
+    print(f"  warm-up: {seconds} s of probes", flush=True)
+    pt.run_client((server, udp_port), pt.SMALL_FLOWS, seconds, folder)
+
+
 def run_trace_session(server, output, *, udp_port=47000, quic_port=4433, ssh_target=None,
                       server_log_root="/root/trace-logs", phases=("a", "b"), a_duration_s=900,
                       b_duration_s=300, wifi=True, wifi_interface=None, wifi_interval_ms=500,
@@ -99,6 +122,7 @@ def run_trace_session(server, output, *, udp_port=47000, quic_port=4433, ssh_tar
     try:
         with (sampler if sampler is not None else nullcontext()), CounterSampler(output / "counters.csv"):
             if "a" in phases:
+                warm_up(server, udp_port, output / "warmup" / "phase_a")
                 print(f"Phase A: packet trace, all flows, {a_duration_s:.0f} s", flush=True)
                 manifest["phase_a_start_wall_time_ns"] = time.time_ns()
                 save()
@@ -107,30 +131,33 @@ def run_trace_session(server, output, *, udp_port=47000, quic_port=4433, ssh_tar
                 manifest["sessions"]["phase_a"] = f"{sid:08x}"
                 save()
             if "b" in phases:
+                warm_up(server, udp_port, output / "warmup" / "phase_b")
                 print(f"Phase B: 5 ms probes + live QUIC OR and ISR, {b_duration_s:.0f} s", flush=True)
                 manifest["phase_b_start_wall_time_ns"] = time.time_ns()
                 save()
                 from wireless_rtc.isr.live_quic import run_precise, run_probe, summarize_requests
-                box = {}
-
-                def trace_b():
-                    box["sid"] = pt.run_client((server, udp_port), pt.SMALL_FLOWS, b_duration_s + 2,
-                                               output / "phase_b", progress=progress("phase B probes"), stop=stop)
-
-                t = threading.Thread(target=trace_b, daemon=True)
-                t.start()
+                import multiprocessing
+                import os
+                # The 5 ms probes run in their own process: pauses of the QUIC event
+                # loop (or its garbage collector) must not stall the trace.
+                sid_b = int.from_bytes(os.urandom(4), "big")
+                manifest["sessions"]["phase_b"] = f"{sid_b:08x}"
+                save()
+                probes = multiprocessing.get_context("spawn").Process(
+                    target=_phase_b_probes, args=(server, udp_port, b_duration_s + PROBE_LEAD_S + 2,
+                                                  str(output / "phase_b"), sid_b), daemon=True)
+                probes.start()
+                time.sleep(PROBE_LEAD_S)   # probe process up and sending before QUIC starts
+                manifest["phase_b_quic_start_wall_time_ns"] = time.time_ns()
                 try:
                     qsid, books = run_precise(run_probe(server, quic_port, output / "phase_b", b_duration_s,
                                                         modes=("or", "isr")))
                     manifest["sessions"]["phase_b_quic"] = f"{qsid:08x}"
                     manifest["quic_client_summary"] = summarize_requests(books)
-                except BaseException:
-                    stop.set()
-                    raise
                 finally:
-                    t.join()
-                if "sid" in box:
-                    manifest["sessions"]["phase_b"] = f"{box['sid']:08x}"
+                    probes.join(timeout=b_duration_s + 30)
+                    if probes.is_alive():
+                        probes.terminate()
                 save()
         manifest["status"] = "completed"
     except BaseException as exc:

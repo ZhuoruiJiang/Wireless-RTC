@@ -60,13 +60,20 @@ class ClientBook:
     def live(self):
         return [r for r in self.requests.values() if r.state == "live"]
 
-    def sent(self, request_id, tick, now_ms, stream_id=None):
-        """Register a new request. Returns cancellations of older stuck uploads (rule 3.2)."""
+    def sent(self, request_id, tick, now_ms, stream_id=None, upload_deadline_ms=None):
+        """Register a new request. Returns cancellations of older stuck uploads (rule 3.2).
+
+        upload_deadline_ms: how long an upload may stay unacknowledged before it counts
+        as stuck. Transports pass their probe timeout (smoothed RTT + 4 RTT variance +
+        peer max ACK delay); the floor is self.upload_deadline_ms. A fixed 40 ms is too
+        tight on a 30 ms RTT path: the ACK of a request's last packet normally arrives
+        with the reply, after RTT + inference time."""
         out = []
+        deadline = max(self.upload_deadline_ms, upload_deadline_ms or 0.0)
         if self.cancels:
             for r in self.live():
                 if (r.tick < tick and not r.upload_acked
-                        and now_ms - r.sent_ms >= self.upload_deadline_ms):
+                        and now_ms - r.sent_ms >= deadline):
                     out.append(self._cancel(r, UPLOAD_STUCK, upload_open=True))
         self.requests[request_id] = Request(request_id, tick, now_ms, stream_id)
         return out

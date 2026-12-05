@@ -103,6 +103,44 @@ def self_signed(common_name="wireless-rtc-probe"):
     return cert, key
 
 
+class StreamingQlog:
+    """qlog writer that streams each event to a gzip JSON-SEQ file (.sqlog.gz).
+
+    aioquic's QuicFileLogger keeps every event in memory until the connection
+    closes; over minutes that heap growth caused garbage-collection pauses of up to
+    300 ms that stalled the probe. This writes events as they happen instead.
+    """
+
+    def __init__(self, directory):
+        from aioquic.quic.logger import QuicLoggerTrace
+        import gzip
+        import json as _json
+        self.directory = Path(directory)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        outer = self
+
+        class Trace(QuicLoggerTrace):
+            def __init__(self, *, is_client, odcid):
+                super().__init__(is_client=is_client, odcid=odcid)
+                self.file = gzip.open(outer.directory / f"{odcid.hex()}.sqlog.gz", "wt", encoding="utf-8")
+                header = self.to_dict()
+                header.pop("events")
+                self.file.write("\x1e" + _json.dumps({"qlog_format": "JSON-SEQ", "qlog_version": "0.3",
+                                                      "trace": header}) + "\n")
+
+            def log_event(self, *, name, data):
+                self.file.write("\x1e" + _json.dumps({"time": self.encode_time(time.time()),
+                                                      "name": name, "data": data}) + "\n")
+
+        self.Trace = Trace
+
+    def start_trace(self, is_client, odcid):
+        return self.Trace(is_client=is_client, odcid=odcid)
+
+    def end_trace(self, trace):
+        trace.file.close()
+
+
 class EventLog:
     FIELDS = ("wall_ns", "session", "mode", "connection", "request_id", "tick", "event", "detail")
 
@@ -315,6 +353,14 @@ class ClientProtocol(QuicConnectionProtocol):
             if not r.upload_acked and r.stream_id is not None and _sender_finished(self._quic, r.stream_id):
                 self.book.upload_acknowledged(r.request_id)
 
+    def probe_timeout_ms(self):
+        """aioquic's PTO without backoff: smoothed RTT + max(4 * RTT variance, 1 ms)
+        + peer max ACK delay (internals, pinned aioquic 1.9.2)."""
+        loss = self._quic._loss
+        if not loss._rtt_initialized:
+            return None
+        return (loss._rtt_smoothed + max(4 * loss._rtt_variance, 0.001) + loss.max_ack_delay) * 1000
+
     def send_request(self, session, rid, tick, now_ms):
         self.refresh_acks()
         if self.book.mode == "or":
@@ -323,7 +369,7 @@ class ClientProtocol(QuicConnectionProtocol):
             sid, end = self.shared_stream, False
         else:
             sid, end = self._quic.get_next_available_stream_id(), True
-        cancels = self.book.sent(rid, tick, now_ms, stream_id=sid)
+        cancels = self.book.sent(rid, tick, now_ms, stream_id=sid, upload_deadline_ms=self.probe_timeout_ms())
         self.apply(cancels)
         self.rid_of_stream.setdefault(sid, rid)
         self.stream_of_rid[rid] = sid
@@ -333,7 +379,6 @@ class ClientProtocol(QuicConnectionProtocol):
 
 async def _run_mode(host, port, mode, session, duration_s, tick_parity, log, qlog_dir, start_at, horizon):
     loop = asyncio.get_running_loop()
-    from aioquic.quic.logger import QuicFileLogger
     book = ClientBook(mode, horizon=horizon)
     rid = 0
     end_at = start_at + duration_s
@@ -345,9 +390,7 @@ async def _run_mode(host, port, mode, session, duration_s, tick_parity, log, qlo
         config = QuicConfiguration(is_client=True, alpn_protocols=[ALPN[mode]], verify_mode=ssl.CERT_NONE,
                                    idle_timeout=60.0, server_name="wireless-rtc-probe")
         if qlog_dir is not None:
-            qdir = Path(qlog_dir) / mode
-            qdir.mkdir(parents=True, exist_ok=True)
-            config.quic_logger = QuicFileLogger(str(qdir))
+            config.quic_logger = StreamingQlog(Path(qlog_dir) / mode)
         try:
             ctx = connect(host, port, configuration=config, create_protocol=ClientProtocol)
             proto = await asyncio.wait_for(ctx.__aenter__(), timeout=5)

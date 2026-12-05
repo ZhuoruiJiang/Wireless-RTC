@@ -32,6 +32,14 @@ class ClientBookTest(unittest.TestCase):
         cancels = book.sent(2, tick=2, now_ms=40)
         self.assertEqual([(c.request_id, c.code, c.reset_upload) for c in cancels], [(1, UPLOAD_STUCK, True)])
 
+    def test_transport_probe_timeout_extends_the_upload_deadline(self):
+        book = ClientBook("isr")
+        book.sent(1, tick=0, now_ms=0)
+        # 30 ms RTT path: PTO ~ 63 ms, so an unacknowledged upload 40 ms old is not stuck yet
+        self.assertEqual(book.sent(2, tick=2, now_ms=40, upload_deadline_ms=63), [])
+        cancels = book.sent(3, tick=4, now_ms=80, upload_deadline_ms=63)
+        self.assertEqual([(c.request_id, c.code) for c in cancels], [(1, UPLOAD_STUCK)])
+
     def test_recent_unacked_upload_is_kept(self):
         book = ClientBook("isr")
         book.sent(1, tick=0, now_ms=0)
