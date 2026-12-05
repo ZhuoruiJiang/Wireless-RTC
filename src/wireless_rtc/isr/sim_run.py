@@ -317,9 +317,9 @@ def hash_seed(*parts):
 def conditions_of(config):
     """{name: {"trace": path, "random_loss": p}}; a plain "traces" map means no added loss."""
     if "conditions" in config:
-        return {name: dict(trace=c["trace"], random_loss=c.get("random_loss", 0.0))
+        return {name: dict(trace=c["trace"], random_loss=c.get("random_loss", 0.0), methods=c.get("methods"))
                 for name, c in config["conditions"].items()}
-    return {name: dict(trace=path, random_loss=0.0) for name, path in config["traces"].items()}
+    return {name: dict(trace=path, random_loss=0.0, methods=None) for name, path in config["traces"].items()}
 
 
 def validate_config(config):
@@ -331,6 +331,9 @@ def validate_config(config):
     for name, c in conditions_of(config).items():
         if not 0 <= c["random_loss"] < 1:
             raise ValueError(f"Condition {name}: random_loss must be in [0, 1)")
+        unknown = [m for m in (c["methods"] or []) if m not in config["methods"]]
+        if unknown:
+            raise ValueError(f"Condition {name}: unknown methods {unknown}")
     if any(t not in TASKS for t in config["tasks"]):
         raise ValueError("Unknown task in config")
     if config["episodes"] != "all" and (type(config["episodes"]) is not int or config["episodes"] < 1):
@@ -480,6 +483,8 @@ def run(config, config_path, output):
                                           max_steps * control_ms + 2000 + warmup_ms,
                                           config.get("offset_stride_s", 7.919) * 1000)
                 for method, spec in config["methods"].items():
+                    if cond["methods"] is not None and method not in cond["methods"]:
+                        continue                          # this condition runs a subset of the methods
                     for episode in range(len(offsets)):
                         seed = (config["seed"] + episode) % 2**32
                         link = (RandomLossLink(trace_link, cond["random_loss"], hash_seed(seed, trace_name))

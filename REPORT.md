@@ -235,7 +235,7 @@ Kinetix 策略（真实推理） ─ 单槽推理服务器 ─ QUIC 服务端 �
 - 条件：`strong`（宿舍 A 段）、`walking`（走廊 A 段），各 900 s。
 - 任务：Kinetix 全部 12 个关卡：grasp_easy、catapult、cartpole_thrust、hard_lunar_lander、mjc_half_cheetah、mjc_swimmer、mjc_walker、h17_unicycle、chain_lander、catcher_v3、trampoline、car_launch。每个关卡使用官方 epoch-24 checkpoint。
 - 方法：SEQ、OR、IS、FIS（s_min = 4），以及各自固定 d = 4 的版本。
-- 规模：2 个条件 × 12 个任务 × 8 种方法 × 178 个 trial = 34,176 个 episode。
+- 规模：宿舍跑 4 个主方法，走廊跑 4 个主方法加 4 个固定 d = 4 的消融版：(4 + 8) × 12 个任务 × 178 个 trial = 25,632 个 episode。宿舍网络的延迟几乎恒定，预测出的 d 本来就稳定，所以只在走廊做消融。
 
 **人为丢包**（`configs/isr_sim_loss.json`，后续再跑）
 
