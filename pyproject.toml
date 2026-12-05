@@ -11,6 +11,8 @@ dependencies = []
 
 [project.optional-dependencies]
 prediction = ["scikit-learn>=1.5,<2"]
+# ISR reads aioquic's stream-sender state (not public API); keep the version pinned.
+isr = ["aioquic==1.9.2"]
 
 [project.scripts]
 wireless-rtc = "wireless_rtc.cli:main"

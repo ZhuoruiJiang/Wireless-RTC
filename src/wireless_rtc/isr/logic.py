@@ -1,0 +1,185 @@
+"""Transport-independent request bookkeeping for OR, ISR-A and ISR.
+
+The same rules drive the live QUIC probe and the simulator, so both make the
+same cancellation decisions. Nothing here touches sockets or clocks: callers pass
+the current time and tell the bookkeeping what happened; the methods return the
+cancellations the transport must carry out.
+
+Modes (docs/isr_design.md, section 6):
+  "or"     one shared stream, stale data is retransmitted
+  "isr_a"  a stream per request, stale data is retransmitted (ablation)
+  "isr"    a stream per request, superseded/expired requests are cancelled
+"""
+from dataclasses import dataclass, field
+
+MODES = ("or", "isr_a", "isr")
+
+# QUIC application error codes used for RESET_STREAM / STOP_SENDING
+SUPERSEDED, EXPIRED, STALE_AT_SERVER, UPLOAD_STUCK = 0x1, 0x2, 0x3, 0x4
+REASONS = {SUPERSEDED: "superseded", EXPIRED: "expired", STALE_AT_SERVER: "stale_at_server",
+           UPLOAD_STUCK: "upload_stuck"}
+
+
+@dataclass
+class Request:
+    request_id: int
+    tick: int               # observation tick carried by the request
+    sent_ms: float
+    stream_id: int | None = None
+    state: str = "live"     # live, answered, busy, cancelled, server_cancelled
+    reason: str = ""
+    reply_ms: float | None = None
+    adopted: bool = False
+    upload_acked: bool = False
+
+
+@dataclass(frozen=True)
+class Cancel:
+    request_id: int
+    code: int
+    reset_upload: bool      # RESET_STREAM on our sending side (upload not finished)
+    stop_reply: bool        # STOP_SENDING for the reply
+
+
+@dataclass
+class ClientBook:
+    mode: str
+    horizon: int = 8                # actions per chunk
+    upload_deadline_ms: float = 40.0
+    requests: dict = field(default_factory=dict)
+    adopted_tick: int = -1
+
+    def __post_init__(self):
+        if self.mode not in MODES:
+            raise ValueError(f"mode must be one of {MODES}")
+
+    @property
+    def cancels(self):
+        return self.mode == "isr"
+
+    def live(self):
+        return [r for r in self.requests.values() if r.state == "live"]
+
+    def sent(self, request_id, tick, now_ms, stream_id=None):
+        """Register a new request. Returns cancellations of older stuck uploads (rule 3.2)."""
+        out = []
+        if self.cancels:
+            for r in self.live():
+                if (r.tick < tick and not r.upload_acked
+                        and now_ms - r.sent_ms >= self.upload_deadline_ms):
+                    out.append(self._cancel(r, UPLOAD_STUCK, upload_open=True))
+        self.requests[request_id] = Request(request_id, tick, now_ms, stream_id)
+        return out
+
+    def upload_acknowledged(self, request_id):
+        r = self.requests.get(request_id)
+        if r is not None:
+            r.upload_acked = True
+
+    def reply(self, request_id, now_ms, busy=False):
+        """A reply arrived. Returns (adopted, cancellations). Rules 3.1 and 3.4."""
+        r = self.requests.get(request_id)
+        if r is None or r.state not in ("live",):
+            return False, []
+        r.reply_ms = now_ms
+        r.upload_acked = True
+        if busy:
+            r.state = "busy"
+            return False, []
+        r.state = "answered"
+        if r.tick <= self.adopted_tick:
+            return False, []          # older than what is executing: never adopted
+        r.adopted = True
+        self.adopted_tick = r.tick
+        out = []
+        if self.cancels:
+            for other in self.live():
+                if other.tick < r.tick:
+                    out.append(self._cancel(other, SUPERSEDED, upload_open=not other.upload_acked))
+        return True, out
+
+    def tick(self, current_tick):
+        """Rule 3.3: cancel requests whose chunk can no longer be executed."""
+        out = []
+        if self.cancels:
+            for r in self.live():
+                if r.tick + self.horizon <= current_tick:
+                    out.append(self._cancel(r, EXPIRED, upload_open=not r.upload_acked))
+        return out
+
+    def server_cancelled(self, request_id, code):
+        r = self.requests.get(request_id)
+        if r is not None and r.state == "live":
+            r.state, r.reason = "server_cancelled", REASONS.get(code, f"code{code}")
+
+    def _cancel(self, r, code, upload_open):
+        r.state, r.reason = "cancelled", REASONS[code]
+        return Cancel(r.request_id, code, reset_upload=upload_open, stop_reply=True)
+
+
+@dataclass
+class ServerBook:
+    """Single inference slot, busy rejection, no queue (section 4)."""
+    mode: str
+    busy: bool = False
+    newest_tick: int = -1
+    sending: dict = field(default_factory=dict)   # request_id -> tick of replies in transit
+
+    def arrived(self, tick):
+        """Returns "accept", "busy" or "stale" (rule 4.1, ISR only)."""
+        if self.mode == "isr" and tick <= self.newest_tick:
+            return "stale"
+        if self.busy:
+            return "busy"
+        self.busy = True
+        self.newest_tick = max(self.newest_tick, tick)
+        return "accept"
+
+    def finished(self, request_id, tick):
+        """Inference done, reply about to be sent. Returns request ids whose replies
+        must be reset (rule 4.2, ISR only)."""
+        self.busy = False
+        out = []
+        if self.mode == "isr":
+            out = [rid for rid, t in self.sending.items() if t < tick]
+            for rid in out:
+                del self.sending[rid]
+        self.sending[request_id] = tick
+        return out
+
+    def reply_delivered(self, request_id):
+        self.sending.pop(request_id, None)
+
+
+class CensoredQuantile:
+    """Rolling quantile of reply delays where unanswered requests count as
+    lower bounds ("at least this long"); section 5.1.
+
+    Each entry is (value_ms, exact). The estimate is the q-quantile of the window
+    treating a censored value as its lower bound: exact whenever the censored
+    values lie above the estimate, and it rises during an outage.
+    """
+
+    def __init__(self, window=8, q=0.5, initial_ms=60.0):
+        self.window, self.q, self.initial = window, q, initial_ms
+        self.entries = []   # (request_id, value_ms, exact)
+
+    def update(self, books_requests, now_ms):
+        """Rebuild from the newest `window` non-busy requests of a ClientBook."""
+        rows = []
+        for r in sorted(books_requests.values(), key=lambda x: x.sent_ms)[::-1]:
+            if r.state == "busy":
+                continue
+            if r.reply_ms is not None:
+                rows.append((r.request_id, r.reply_ms - r.sent_ms, True))
+            else:
+                rows.append((r.request_id, now_ms - r.sent_ms, False))
+            if len(rows) == self.window:
+                break
+        self.entries = rows
+
+    def estimate(self):
+        if not self.entries:
+            return self.initial
+        values = sorted(v for _, v, _ in self.entries)
+        return values[min(len(values) - 1, int(self.q * len(values)))]

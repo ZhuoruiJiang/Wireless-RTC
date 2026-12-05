@@ -104,6 +104,28 @@ def main(argv=None):
     sweep.add_argument("--wifi-interface")
     sweep.add_argument("--wifi-interval-ms", type=float, default=500)
     sweep.add_argument("--notes", default="", help="Location, route, link (Wi-Fi/cellular), anything unusual")
+    ptrace = commands.add_parser("packet-trace", help="One session: UDP packet trace (phase A) and live QUIC OR/ISR check (phase B)")
+    add_output_arguments(ptrace)
+    ptrace.set_defaults(experiment="final", split="test")
+    ptrace.add_argument("--server", default="45.56.67.233", help="UDP-reachable server running packet-trace-server")
+    ptrace.add_argument("--udp-port", type=int, default=47000)
+    ptrace.add_argument("--quic-port", type=int, default=4433)
+    ptrace.add_argument("--ssh", help="SSH target for fetching server logs (default root@SERVER)")
+    ptrace.add_argument("--server-log-root", default="/root/trace-logs")
+    ptrace.add_argument("--phases", nargs="+", choices=["a", "b"], default=["a", "b"])
+    ptrace.add_argument("--a-duration-s", type=float, default=900)
+    ptrace.add_argument("--b-duration-s", type=float, default=300)
+    ptrace.add_argument("--no-snapshots", action="store_true")
+    ptrace.add_argument("--no-wifi", action="store_true")
+    ptrace.add_argument("--wifi-interface")
+    ptrace.add_argument("--wifi-interval-ms", type=float, default=500)
+    ptrace.add_argument("--notes", default="", help="Location, walking or stationary, anything unusual")
+    ptserver = commands.add_parser("packet-trace-server", help="Server side of packet-trace (UDP trace + QUIC probe)")
+    ptserver.add_argument("--host", default="0.0.0.0")
+    ptserver.add_argument("--udp-port", type=int, default=47000)
+    ptserver.add_argument("--quic-port", type=int, default=4433)
+    ptserver.add_argument("--log-root", default="/root/trace-logs")
+    ptserver.add_argument("--service-ms", type=float, default=10.0, help="Hold time per accepted QUIC request")
     network_summary = commands.add_parser("network-summary", help="Export Table 1 CSV and LaTeX from comparable completed runs")
     network_summary.add_argument("--config", default="configs/network_summary.json", help="Explicit input run selection")
     network_summary.add_argument("--experiment", default="midterm")
@@ -145,7 +167,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "rtc-live" and args.block is not None and args.tag is None and args.output is None:
         args.tag = f"block{args.block:02d}"
-    if args.command not in {"serve", "network-summary"}:
+    if args.command not in {"serve", "network-summary", "packet-trace-server"}:
         try:
             args.output = str(resolve_output(args))
         except ValueError as exc:
@@ -212,6 +234,33 @@ def main(argv=None):
                 run_metadata=dict(setting=args.setting, split=args.split, **metadata(vars(args))))
         except (ValueError, OSError, EOFError) as exc:
             parser.error(str(exc))
+    elif args.command == "packet-trace":
+        from wireless_rtc.network.trace_session import run_trace_session
+        if args.setting is None:
+            parser.error("packet-trace requires --setting (strong, weak, walking, ...)")
+        try:
+            print(f"Run output: {Path(args.output).resolve()}", flush=True)
+            run_trace_session(args.server, args.output, udp_port=args.udp_port, quic_port=args.quic_port,
+                              ssh_target=args.ssh, server_log_root=args.server_log_root, phases=args.phases,
+                              a_duration_s=args.a_duration_s, b_duration_s=args.b_duration_s,
+                              wifi=not args.no_wifi, wifi_interface=args.wifi_interface,
+                              wifi_interval_ms=args.wifi_interval_ms, snapshots=not args.no_snapshots,
+                              notes=args.notes,
+                              run_metadata=dict(setting=args.setting, split=args.split, **metadata(vars(args))))
+        except (ValueError, OSError, RuntimeError) as exc:
+            parser.error(str(exc))
+    elif args.command == "packet-trace-server":
+        import threading
+        from wireless_rtc.network.packet_trace import TraceServer
+        from wireless_rtc.isr.live_quic import run_precise, serve_probe
+        Path(args.log_root).mkdir(parents=True, exist_ok=True)
+        trace_server = TraceServer(args.udp_port, args.log_root, host=args.host)
+        threading.Thread(target=trace_server.serve_forever, daemon=True).start()
+        print(f"Packet-trace server on udp {args.host}:{args.udp_port}, logs {args.log_root}", flush=True)
+        try:
+            run_precise(serve_probe(args.host, args.quic_port, args.log_root, args.service_ms))
+        except KeyboardInterrupt:
+            trace_server.close()
     elif args.command == "network-characterize":
         from wireless_rtc.network.characterization import run_characterization
         if args.setting is None:
