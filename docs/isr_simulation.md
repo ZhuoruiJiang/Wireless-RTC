@@ -12,7 +12,7 @@ They replay recorded Wi-Fi (docs/packet_trace.md); they are not live rollouts.
 | Server | One inference slot, busy rejection, no queue; inference time charged as 10 ms (CPU inference measured on the Dallas server); ISR skips stale requests and resets superseded replies |
 | Transport | Two real aioquic 1.9.2 endpoints in logical time (`isr/sim_quic.py`); B0/OR one shared stream, ISR-A/ISR a stream per request; ISR cancels as in `isr/logic.py` |
 | Link | Every datagram dropped or delayed as the recorded 5 ms probe of the same direction that left at or after its send time (`isr/trace_link.py`); FIFO per direction, as recorded |
-| Client | Requests every s_min = 2 ticks (B0: only with nothing in flight); censored rolling-p50 delay prediction for the guidance prefix (or fixed d = 2 in the ablation) |
+| Client | Requests every s_min = 4 ticks (B0: only with nothing in flight); censored rolling-p50 delay prediction for the guidance prefix (or fixed d = 4 in the ablation) |
 
 Adoption follows the handoff rules: a reply whose guidance prefix was built on the
 executing chunk switches immediately; an unexpired reply built on another chunk is

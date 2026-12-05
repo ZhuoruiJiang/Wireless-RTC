@@ -65,7 +65,7 @@ class Predictor:
 
 
 def run_episode(link, method, policy, step, observation, state, initial_actions, start_ms, max_steps,
-                control_ms=20.0, service_ms=10.0, s_min=2, predictor_spec=None, action_ranges=None,
+                control_ms=20.0, service_ms=10.0, s_min=4, predictor_spec=None, action_ranges=None,
                 loss_timeout_ticks=None):
     """One episode. policy(observation, previous, d, end, tick) -> chunk; step(state, action) ->
     (observation, state, success, done). Returns a result dict."""
@@ -80,30 +80,34 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
                   mismatched_switches=0, b0_timeouts=0)
     d_errors = []
 
-    def switch(chunk, sent, d):
+    def switch(chunk, sent, d, rid, outcome):
         age = current["tick"] - sent
         sim_state["chunk"], sim_state["origin"] = chunk, sent
         counts["mismatched_switches"] += age > d
         d_errors.append(age - d)
+        flights[rid].update(outcome=outcome, adopted_tick=current["tick"])
 
     def on_reply(rid, tick, kind, result, now_ms):
         """Adoption (handoff rules): a reply whose guidance prefix was built on the
         executing chunk switches at once; an unexpired reply built on another chunk
         is kept as a backup (newest wins) and used only if the executing chunk runs out."""
-        if kind == "busy":
-            return False
         flight = flights[rid]
+        if kind == "busy":
+            flight["outcome"] = "busy"
+            return False
         age = current["tick"] - flight["sent"]
         if age >= horizon:
             counts["expired_on_arrival"] += 1
+            flight["outcome"] = "expired_on_arrival"
             return False
         if flight["base"] != sim_state["origin"]:
             counts["inconsistent"] += 1
+            flight["outcome"] = "inconsistent"
             backup = sim_state["backup"]
             if backup is None or flight["sent"] > backup[1]:
-                sim_state["backup"] = (result, flight["sent"], flight["d"])
+                sim_state["backup"] = (result, flight["sent"], flight["d"], rid)
             return False
-        switch(result, flight["sent"], flight["d"])
+        switch(result, flight["sent"], flight["d"], rid, "adopted")
         counts["switches"] += 1
         backup = sim_state["backup"]
         if backup is not None and backup[1] <= flight["sent"]:
@@ -130,7 +134,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
         if backup is not None and tick - backup[1] >= horizon:
             sim_state["backup"] = backup = None
         if backup is not None and tick - sim_state["origin"] >= horizon and backup[1] > sim_state["origin"]:
-            switch(backup[0], backup[1], backup[2])   # executing chunk exhausted: fill with the backup
+            switch(backup[0], backup[1], backup[2], backup[3], "backup_adopted")   # chunk exhausted: use the backup
             counts["backup_switches"] += 1
             sim_state["backup"] = None
         chunk, origin = sim_state["chunk"], sim_state["origin"]
@@ -171,11 +175,72 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
     for r in ep.book.requests.values():
         key = r.state + (f":{r.reason}" if r.reason else "")
         states[key] = states.get(key, 0) + 1
+    replies = reply_records(flights, ep, start_ms, control_ms)
+    adopted = [r for r in replies if r["outcome"] in ("adopted", "backup_adopted")]
+    executed = sum(age_hist[:-1])
     return dict(success=bool(solved), steps=tick, stall_ticks=age_hist[horizon], age_hist=age_hist,
+                exec_age_mean_ticks=(sum(i * n for i, n in enumerate(age_hist[:-1])) / executed) if executed else None,
+                adopted_replies=len(adopted),
+                reply_age_mean_ms=(sum(r["age_ms"] for r in adopted) / len(adopted)) if adopted else None,
                 requests=rid, inferences=ep.counts.get("inferences", 0),
                 wasted_inferences=ep.counts.get("inferences", 0) - counts["switches"] - counts["backup_switches"],
                 server_busy=ep.counts.get("server_busy", 0), server_stale=ep.counts.get("server_stale", 0),
-                request_states=states, d_errors=d_errors, jumps=jumps, **counts, **ep.transport_stats())
+                request_states=states, d_errors=d_errors, jumps=jumps, replies=replies,
+                **counts, **ep.transport_stats())
+
+
+REPLY_FIELDS = ("request_id", "obs_tick", "outcome", "sent_ms", "server_arrival_ms", "server_decision",
+                "infer_start_ms", "reply_sent_ms", "client_arrival_ms", "adopted_tick", "latency_ms", "age_ms",
+                "upload_ms", "server_wait_ms", "inference_ms", "download_ms", "client_wait_ms")
+
+
+def reply_records(flights, ep, start_ms, control_ms):
+    """One record per request: what happened to it and where its age came from.
+
+    age_ms (adopted replies): adoption time (tick boundary) - observation time.
+    It splits into upload (transport incl. retransmissions) + server wait +
+    inference + download (incl. retransmissions) + client wait (arrival to the
+    next tick boundary). latency_ms: reply arrival - observation time. Times are
+    ms after the episode start."""
+    out = []
+    for rid, f in flights.items():
+        tm = ep.timing.get(rid, {})
+        req = ep.book.requests.get(rid)
+        outcome = f.get("outcome")
+        if outcome is None:
+            if req is None:
+                outcome = "unknown"
+            elif req.state in ("cancelled", "server_cancelled", "lost"):
+                outcome = f"{req.state}:{req.reason}"
+            elif "client_arrival" in tm:
+                outcome = "reply_after_cancel"
+            else:
+                outcome = "unanswered"
+        rel = lambda key: (tm[key] - start_ms) if key in tm else None
+        sent = f["sent"] * control_ms
+        row = dict(request_id=rid, obs_tick=f["sent"], outcome=outcome, sent_ms=sent,
+                   server_arrival_ms=rel("server_arrival"), server_decision=tm.get("server_decision"),
+                   infer_start_ms=rel("infer_start"), reply_sent_ms=rel("reply_sent"),
+                   client_arrival_ms=rel("client_arrival"), adopted_tick=f.get("adopted_tick"),
+                   latency_ms=None, age_ms=None, upload_ms=None, server_wait_ms=None, inference_ms=None,
+                   download_ms=None, client_wait_ms=None)
+        if row["client_arrival_ms"] is not None:
+            row["latency_ms"] = row["client_arrival_ms"] - sent
+        if row["server_arrival_ms"] is not None:
+            row["upload_ms"] = row["server_arrival_ms"] - sent
+        if row["infer_start_ms"] is not None:
+            row["server_wait_ms"] = row["infer_start_ms"] - row["server_arrival_ms"]
+            if row["reply_sent_ms"] is not None:
+                row["inference_ms"] = row["reply_sent_ms"] - row["infer_start_ms"]
+        if row["reply_sent_ms"] is not None and row["client_arrival_ms"] is not None:
+            row["download_ms"] = row["client_arrival_ms"] - row["reply_sent_ms"]
+        if row["adopted_tick"] is not None:
+            adopted_ms = row["adopted_tick"] * control_ms
+            row["age_ms"] = adopted_ms - sent
+            if row["client_arrival_ms"] is not None:
+                row["client_wait_ms"] = adopted_ms - row["client_arrival_ms"]
+        out.append(row)
+    return out
 
 
 # ------------------------------------------------------------------ experiment
@@ -187,10 +252,47 @@ def episode_offsets(duration_ms, episodes, episode_ms, stride_ms):
     return [(e * stride_ms) % span for e in range(episodes)]
 
 
+class RandomLossLink:
+    """A recorded trace plus independent random packet loss (each datagram, each
+    direction, dropped with probability `loss`). Isolates the per-packet loss and
+    retransmission case that ISR targets. The random stream is seeded per episode
+    and identical for every method; methods send different packets, so the
+    realised losses are statistically, not packet-for-packet, the same."""
+
+    def __init__(self, link, loss, seed):
+        import random
+        self.link, self.loss = link, loss
+        self.rng = random.Random(seed)
+
+    def fate(self, direction, t_ms):
+        delay = self.link.fate(direction, t_ms)
+        if delay is None or self.rng.random() < self.loss:
+            return None
+        return delay
+
+
+def hash_seed(*parts):
+    """Deterministic 32-bit seed (Python's hash() of a str changes between processes)."""
+    return int(hashlib.sha256(":".join(map(str, parts)).encode()).hexdigest()[:8], 16)
+
+
+def conditions_of(config):
+    """{name: {"trace": path, "random_loss": p}}; a plain "traces" map means no added loss."""
+    if "conditions" in config:
+        return {name: dict(trace=c["trace"], random_loss=c.get("random_loss", 0.0))
+                for name, c in config["conditions"].items()}
+    return {name: dict(trace=path, random_loss=0.0) for name, path in config["traces"].items()}
+
+
 def validate_config(config):
-    for key in ("traces", "tasks", "checkpoint_dir", "seed", "episodes", "methods"):
+    for key in ("tasks", "checkpoint_dir", "seed", "episodes", "methods"):
         if key not in config:
             raise ValueError(f"Missing config key: {key}")
+    if "conditions" not in config and "traces" not in config:
+        raise ValueError("Config needs 'conditions' (or 'traces')")
+    for name, c in conditions_of(config).items():
+        if not 0 <= c["random_loss"] < 1:
+            raise ValueError(f"Condition {name}: random_loss must be in [0, 1)")
     if any(t not in TASKS for t in config["tasks"]):
         raise ValueError("Unknown task in config")
     for name, spec in config["methods"].items():
@@ -215,7 +317,47 @@ def write_rows(path, rows):
         w.writerows(out)
 
 
-def summarize(rows):
+AGE_PARTS = ("upload_ms", "server_wait_ms", "inference_ms", "download_ms", "client_wait_ms")
+SEVERE_EXCESS_MS = 40.0
+
+
+class ReplyStats:
+    """Accumulates reply ages per (condition, method, task) while replies.csv is written."""
+
+    def __init__(self, base_latency_ms):
+        self.base = base_latency_ms          # condition -> minimum RTT + inference time
+        self.groups = {}
+
+    def add(self, key, replies):
+        g = self.groups.setdefault(key, dict(age=[], latency=[], **{p: [] for p in AGE_PARTS}))
+        for r in replies:
+            if r["outcome"] in ("adopted", "backup_adopted"):
+                g["age"].append(r["age_ms"])
+                for p in AGE_PARTS:
+                    if r[p] is not None:
+                        g[p].append(r[p])
+            if r["latency_ms"] is not None and r["server_decision"] == "accept":
+                g["latency"].append(r["latency_ms"])
+
+    def summary(self, key):
+        g = self.groups.get(key)
+        if not g:
+            return {}
+        q = lambda v, p: sorted(v)[min(len(v) - 1, int(p * len(v)))] if v else None
+        mean = lambda v: sum(v) / len(v) if v else None
+        base = self.base[key[0]]
+        out = dict(adopted_replies=len(g["age"]), reply_age_p50_ms=q(g["age"], .5),
+                   reply_age_p95_ms=q(g["age"], .95), reply_age_p99_ms=q(g["age"], .99),
+                   reply_age_mean_ms=mean(g["age"]),
+                   severe_late_reply_pct=100 * sum(1 for x in g["latency"] if x - base > SEVERE_EXCESS_MS)
+                   / max(1, len(g["latency"])))
+        for p in AGE_PARTS:
+            out[f"{p[:-3]}_mean_ms"] = mean(g[p])
+            out[f"{p[:-3]}_p95_ms"] = q(g[p], .95)
+        return out
+
+
+def summarize(rows, reply_stats=None):
     groups = {}
     for r in rows:
         groups.setdefault((r["trace"], r["method"], r["task"]), []).append(r)
@@ -241,8 +383,19 @@ def summarize(rows):
             switches=sum(r["switches"] for r in items),
             d_underestimate_pct=100 * sum(1 for e in d_err if e > 0) / max(1, len(d_err)),
             d_error_mean_ticks=sum(d_err) / len(d_err) if d_err else None,
-            bytes_up_per_s=sum(r["bytes_up"] for r in items) / (ticks * 0.02)))
+            bytes_up_per_s=sum(r["bytes_up"] for r in items) / (ticks * 0.02),
+            **(reply_stats.summary((trace, method, task)) if reply_stats else {})))
     return out
+
+
+def append_replies(path, key, episode, replies):
+    new = not Path(path).exists()
+    with Path(path).open("a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(("condition", "method", "task", "episode") + REPLY_FIELDS)
+        for r in replies:
+            w.writerow(key + (episode,) + tuple("" if r[k] is None else r[k] for k in REPLY_FIELDS))
 
 
 def run(config, config_path, output):
@@ -251,15 +404,24 @@ def run(config, config_path, output):
     base = (Path(config_path).parent / config.get("base_dir", ".")).resolve()
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
-    links = {name: TraceLink(base / path) for name, path in config["traces"].items()}
+    conditions = conditions_of(config)
+    traces = {}
+    for c in conditions.values():
+        if c["trace"] not in traces:
+            traces[c["trace"]] = TraceLink(base / c["trace"])
+    service_ms = config.get("service_ms", 10.0)
     manifest = dict(kind="isr_trace_simulation", label=LABEL, config=config, status="running",
-                    traces={name: dict(path=path, stats=links[name].stats(),
+                    traces={path: dict(stats=link.stats(),
                                        sha256_up=_sha256(base / path / "packets_up.csv"),
                                        sha256_down=_sha256(base / path / "packets_down.csv"))
-                            for name, path in config["traces"].items()})
+                            for path, link in traces.items()},
+                    severe_late_reply="reply latency more than "
+                                      f"{SEVERE_EXCESS_MS:.0f} ms above the trace's median minimum RTT + inference")
     save = lambda: (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     save()
     control_ms = config.get("control_ms", 20.0)
+    reply_stats = ReplyStats({name: traces[c["trace"]].stats()["base_rtt_ms"]["p50"] + service_ms
+                              for name, c in conditions.items()})
     rows, started = [], time.time()
     try:
         for task in config["tasks"]:
@@ -271,12 +433,15 @@ def run(config, config_path, output):
             manifest.setdefault("tasks", {})[task] = dict(checkpoint_sha256=backend.checkpoint_sha256,
                                                          horizon=backend.horizon, max_steps=max_steps)
             save()
-            for trace_name, link in links.items():
-                offsets = episode_offsets(link.duration_ms, config["episodes"], max_steps * control_ms + 2000,
+            for trace_name, cond in conditions.items():
+                trace_link = traces[cond["trace"]]
+                offsets = episode_offsets(trace_link.duration_ms, config["episodes"], max_steps * control_ms + 2000,
                                           config.get("offset_stride_s", 7.919) * 1000)
                 for method, spec in config["methods"].items():
                     for episode in range(config["episodes"]):
                         seed = (config["seed"] + episode) % 2**32
+                        link = (RandomLossLink(trace_link, cond["random_loss"], hash_seed(seed, trace_name))
+                                if cond["random_loss"] > 0 else trace_link)
                         key = jax.random.key(seed)
                         obs, state = backend.reset(key)
                         initial = backend.initialize(dict(observation=np.asarray(obs).tolist(), seed=seed))
@@ -298,9 +463,12 @@ def run(config, config_path, output):
 
                         result = run_episode(link, spec["mode"], policy, step, np.asarray(obs).tolist(), state,
                                              initial["actions"], offsets[episode] + 1000.0, max_steps,
-                                             control_ms=control_ms, service_ms=config.get("service_ms", 10.0),
-                                             s_min=spec.get("s_min", 2), predictor_spec=spec.get("predictor"),
+                                             control_ms=control_ms, service_ms=service_ms,
+                                             s_min=spec.get("s_min", 4), predictor_spec=spec.get("predictor"),
                                              action_ranges=action_ranges)
+                        replies = result.pop("replies")
+                        append_replies(output / "replies.csv", (trace_name, method, task), episode, replies)
+                        reply_stats.add((trace_name, method, task), replies)
                         rows.append(dict(task=task, trace=trace_name, method=method, episode=episode, seed=seed,
                                          trace_offset_ms=offsets[episode], **result))
                     done = [r for r in rows if (r["task"], r["trace"], r["method"]) == (task, trace_name, method)]
@@ -309,7 +477,7 @@ def run(config, config_path, output):
                           f"stall {100 * sum(r['stall_ticks'] for r in done) / sum(r['steps'] for r in done):.2f}%",
                           flush=True)
                     write_rows(output / "episodes.csv", rows)
-        summary = summarize(rows)
+        summary = summarize(rows, reply_stats)
         write_rows(output / "summary.csv", summary)
         manifest["status"] = "completed"
         return summary
@@ -325,7 +493,7 @@ def run(config, config_path, output):
 INT_FIELDS = ("episode", "seed", "steps", "stall_ticks", "requests", "inferences", "wasted_inferences",
               "server_busy", "server_stale", "switches", "backup_switches", "inconsistent", "expired_on_arrival",
               "mismatched_switches", "b0_timeouts", "datagrams_up", "datagrams_down", "dropped_up",
-              "dropped_down", "bytes_up", "bytes_down")
+              "dropped_down", "bytes_up", "bytes_down", "adopted_replies")
 
 
 def read_rows(run_dir):
@@ -338,20 +506,33 @@ def read_rows(run_dir):
     return rows
 
 
+NUMERIC_REPLY = {"request_id", "obs_tick", "sent_ms", "server_arrival_ms", "infer_start_ms", "reply_sent_ms",
+                 "client_arrival_ms", "adopted_tick", "latency_ms", "age_ms", "upload_ms", "server_wait_ms",
+                 "inference_ms", "download_ms", "client_wait_ms"}
+
+
 def merge(run_dirs, output):
     """Summarise several completed runs (e.g. one process per task) together."""
-    rows, configs = [], []
+    rows, configs, bases = [], [], {}
     for d in run_dirs:
         m = json.loads((Path(d) / "manifest.json").read_text(encoding="utf-8"))
         if m.get("status") != "completed":
             raise ValueError(f"Run is not completed: {d}")
-        configs.append({k: v for k, v in m["config"].items() if k not in ("tasks", "methods", "traces")})
+        configs.append({k: v for k, v in m["config"].items() if k not in ("tasks", "methods", "traces", "conditions")})
+        for name, c in conditions_of(m["config"]).items():
+            bases[name] = m["traces"][c["trace"]]["stats"]["base_rtt_ms"]["p50"] + m["config"].get("service_ms", 10.0)
         rows += read_rows(d)
     if any(c != configs[0] for c in configs):
         raise ValueError("Runs were made with different settings (seed, episodes, timing); not merged")
+    stats = ReplyStats(bases)
+    for d in run_dirs:
+        with (Path(d) / "replies.csv").open(newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                r = {k: (float(v) if k in NUMERIC_REPLY and v != "" else (None if v == "" else v)) for k, v in r.items()}
+                stats.add((r["condition"], r["method"], r["task"]), [r])
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
-    summary = summarize(rows)
+    summary = summarize(rows, stats)
     write_rows(output / "summary.csv", summary)
     (output / "manifest.json").write_text(json.dumps(dict(kind="isr_trace_simulation_merge", label=LABEL,
                                                           runs=[str(Path(d)) for d in run_dirs]), indent=2),
@@ -365,7 +546,8 @@ def main(argv=None):
     parser.add_argument("--merge", nargs="+", metavar="RUN_DIR", help="Summarise completed runs together")
     parser.add_argument("--episodes", type=int)
     parser.add_argument("--tasks", nargs="+")
-    parser.add_argument("--traces", nargs="+", help="Run only these configured traces")
+    parser.add_argument("--traces", "--conditions", dest="traces", nargs="+",
+                        help="Run only these configured conditions")
     parser.add_argument("--methods", nargs="+", help="Run only these configured methods")
     add_output_arguments(parser)
     args = parser.parse_args(argv)
@@ -381,7 +563,8 @@ def main(argv=None):
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
     if args.episodes is not None:
         config["episodes"] = args.episodes
-    for key, value in (("tasks", args.tasks), ("traces", args.traces), ("methods", args.methods)):
+    cond_key = "conditions" if "conditions" in config else "traces"
+    for key, value in (("tasks", args.tasks), (cond_key, args.traces), ("methods", args.methods)):
         if value:
             if isinstance(config[key], dict):
                 missing = [v for v in value if v not in config[key]]

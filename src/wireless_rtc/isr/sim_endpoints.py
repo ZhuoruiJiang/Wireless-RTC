@@ -61,6 +61,9 @@ class SimEndpoints:
         self.server_dead = set()      # streams the client cancelled (seen at the server)
         self.log = []                 # (time_ms, side, request_id, event, detail)
         self.counts = defaultdict(int)
+        # per request: sent, server_arrival, server_decision, infer_start, infer_end,
+        # client_arrival (reply or busy notice), cancelled (client), all in ms
+        self.timing = defaultdict(dict)
         self.sim = SimQuic(link, self._client_event, self._server_event, start_ms=start_ms)
 
     @property
@@ -87,6 +90,7 @@ class SimEndpoints:
         self.stream_of[request_id] = sid
         self.rid_of_stream.setdefault(sid, request_id)
         self.request_payload[request_id] = payload
+        self.timing[request_id]["sent"] = now
         quic.send_stream_data(sid, frame(request_id, tick, KIND_REQUEST, size_bytes), end_stream=not self.shared)
         self.counts["requests"] += 1
         self.sim.flush()
@@ -108,6 +112,7 @@ class SimEndpoints:
                     except Exception:
                         pass
             self.counts[f"cancelled_{REASONS[c.code]}"] += 1
+            self.timing[c.request_id].setdefault("cancelled", self.sim.now)
             self.log.append((self.sim.now, "client", c.request_id, "cancelled", REASONS[c.code]))
 
     def _client_event(self, event):
@@ -116,6 +121,7 @@ class SimEndpoints:
             buffer = self.client_buffers[event.stream_id]
             buffer.extend(event.data)
             for rid, tick, kind in take_frames(buffer):
+                self.timing[rid].setdefault("client_arrival", now)
                 req = self.book.requests.get(rid)
                 if req is None or req.state != "live":
                     self.counts["reply_after_cancel"] += 1
@@ -155,6 +161,7 @@ class SimEndpoints:
     def _arrived(self, stream_id, rid, tick):
         decision = self.server_book.arrived(tick)
         self.counts[f"server_{decision}"] += 1
+        self.timing[rid].update(server_arrival=self.sim.now, server_decision=decision)
         quic = self.sim.server()
         if decision == "stale":
             try:
@@ -169,6 +176,7 @@ class SimEndpoints:
             payload = self.request_payload.pop(rid, None)
             result, size = self.infer(payload)
             self.counts["inferences"] += 1
+            self.timing[rid].update(infer_start=self.sim.now, infer_end=self.sim.now + self.service_ms)
             self.sim.schedule(self.sim.now + self.service_ms, lambda: self._finish(stream_id, rid, tick, result, size))
 
     def _finish(self, stream_id, rid, tick, result, size):
@@ -189,6 +197,7 @@ class SimEndpoints:
         self.reply_payload[rid] = result
         try:
             quic.send_stream_data(stream_id, frame(rid, tick, KIND_REPLY, size), end_stream=not self.shared)
+            self.timing[rid]["reply_sent"] = self.sim.now
         except Exception:
             self.counts["server_send_failed"] += 1
 

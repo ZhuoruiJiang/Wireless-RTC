@@ -124,6 +124,13 @@ Same policy, fixed s_min = 2, single inference server for all.
 
 ISR-A isolates the value of abandoning stale data from the value of independence.
 
+OR is evaluated on a single QUIC stream, not TCP, so that OR and ISR share the same
+transport stack and network and differ only in stream use. A single QUIC stream has
+TCP's semantics (reliable, in-order delivery; a lost packet blocks everything behind
+it). Recorded TCP (payload-sweep stream phase) shows that blocking: on one connection a
+later request never overtook an earlier one, and 74 % of followers of a slow request
+were released within 5 ms after it.
+
 ## 7. Evaluation
 
 Simulation in logical time on cybertron5 with the real aioquic stack and the real

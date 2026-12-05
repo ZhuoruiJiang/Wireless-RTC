@@ -47,9 +47,33 @@ class RunEpisodeTest(unittest.TestCase):
 
     def test_b0_keeps_one_request_in_flight(self):
         from wireless_rtc.isr.sim_quic import PerfectLink
-        r_b0 = toy_episode(PerfectLink(30.0), "b0")
-        r_or = toy_episode(PerfectLink(30.0), "or")
-        self.assertLess(r_b0["requests"], r_or["requests"])   # 70 ms round trip > 40 ms interval
+        r_b0 = toy_episode(PerfectLink(45.0), "b0")
+        r_or = toy_episode(PerfectLink(45.0), "or")
+        self.assertLess(r_b0["requests"], r_or["requests"])   # 100 ms round trip > 80 ms interval (s_min 4)
+
+    def test_reply_age_splits_into_its_parts(self):
+        from wireless_rtc.isr.sim_quic import PerfectLink
+        r = toy_episode(PerfectLink(12.5), "isr")
+        adopted = [x for x in r["replies"] if x["outcome"] == "adopted"]
+        self.assertGreater(len(adopted), 10)
+        for x in adopted:
+            parts = sum(x[p] for p in ("upload_ms", "server_wait_ms", "inference_ms", "download_ms", "client_wait_ms"))
+            self.assertAlmostEqual(parts, x["age_ms"], places=6)
+            self.assertAlmostEqual(x["inference_ms"], 10.0, places=6)
+            self.assertGreaterEqual(x["upload_ms"], 12.5 - 1e-6)
+        self.assertAlmostEqual(r["reply_age_mean_ms"], sum(x["age_ms"] for x in adopted) / len(adopted))
+
+    def test_random_loss_link(self):
+        from wireless_rtc.isr.sim_quic import PerfectLink
+        from wireless_rtc.isr.sim_run import RandomLossLink
+        link = RandomLossLink(PerfectLink(12.5), 0.05, 7)
+        fates = [link.fate("up", float(i)) for i in range(20000)]
+        lost = sum(f is None for f in fates) / len(fates)
+        self.assertAlmostEqual(lost, 0.05, delta=0.01)
+        again = RandomLossLink(PerfectLink(12.5), 0.05, 7)
+        self.assertEqual(fates[:100], [again.fate("up", float(i)) for i in range(100)])   # same seed, same losses
+        r = toy_episode(RandomLossLink(PerfectLink(12.5), 0.05, 1), "or", max_steps=300)
+        self.assertGreater(r["dropped_up"] + r["dropped_down"], 0)
 
     def test_outages_stall_and_isr_cancels(self):
         results = {m: toy_episode(OutageLink(), m, max_steps=300) for m in ("or", "isr")}
