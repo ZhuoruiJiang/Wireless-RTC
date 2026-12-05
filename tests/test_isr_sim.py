@@ -87,6 +87,15 @@ class RunEpisodeTest(unittest.TestCase):
         # with history, the first prediction is the measured ~35 ms (2 ticks), not the 60 ms default (3 ticks)
         self.assertEqual(warm["d_errors"][0], cold["d_errors"][0] + 1)
 
+    def test_newest_adoption_uses_replies_built_on_older_chunks(self):
+        from wireless_rtc.isr.sim_quic import PerfectLink
+        newest = toy_episode(PerfectLink(12.5), "or", s_min=1, adopt="newest")
+        compatible = toy_episode(PerfectLink(12.5), "or", s_min=1, adopt="compatible")
+        self.assertEqual(newest["stall_ticks"], 0)
+        self.assertGreater(newest["stale_prefix"], 0)
+        self.assertGreater(newest["switches"], compatible["switches"])
+        self.assertLess(newest["exec_age_mean_ticks"], compatible["exec_age_mean_ticks"])
+
     def test_random_loss_link(self):
         from wireless_rtc.isr.sim_quic import PerfectLink
         from wireless_rtc.isr.sim_run import RandomLossLink

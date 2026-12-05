@@ -66,7 +66,7 @@ class Predictor:
 
 def run_episode(link, method, policy, step, observation, state, initial_actions, start_ms, max_steps,
                 control_ms=20.0, service_ms=10.0, s_min=4, predictor_spec=None, action_ranges=None,
-                loss_timeout_ticks=None, warmup_ms=0.0):
+                loss_timeout_ticks=None, warmup_ms=0.0, adopt="compatible"):
     """One episode. policy(observation, previous, d, end, tick) -> chunk; step(state, action) ->
     (observation, state, success, done). Returns a result dict.
 
@@ -75,7 +75,14 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
     congestion window) and the delay predictor are in steady state, as for a robot
     that is always connected. Warm-up requests carry no observation, run no policy
     and are never executed; they are excluded from all statistics except that the
-    predictor and transport keep their history."""
+    predictor and transport keep their history.
+
+    adopt: "compatible" (handoff rule: switch only to a reply whose guidance prefix
+    was built on the executing chunk; keep others as a backup) or "newest" (switch to
+    any unexpired reply newer than the executing chunk; a prefix built on another
+    chunk is counted as stale_prefix and its cost is included in the outcome)."""
+    if adopt not in ("compatible", "newest"):
+        raise ValueError('adopt must be "compatible" or "newest"')
     mode = method
     horizon, action_dim = len(initial_actions), len(initial_actions[0])
     zero = [0.] * action_dim
@@ -84,7 +91,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
     current = dict(tick=0)
     sim_state = dict(chunk=initial_actions, origin=0, backup=None)   # backup: (chunk, sent tick, d)
     counts = dict(switches=0, backup_switches=0, inconsistent=0, expired_on_arrival=0,
-                  mismatched_switches=0, seq_timeouts=0)
+                  mismatched_switches=0, seq_timeouts=0, stale_prefix=0, older_than_executing=0)
     d_errors = []
 
     def switch(chunk, sent, d, rid, outcome):
@@ -110,6 +117,15 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             counts["expired_on_arrival"] += 1
             flight["outcome"] = "expired_on_arrival"
             return False
+        if adopt == "newest":
+            if flight["sent"] <= sim_state["origin"]:
+                counts["older_than_executing"] += 1
+                flight["outcome"] = "older_than_executing"
+                return False
+            counts["stale_prefix"] += flight["base"] != sim_state["origin"]
+            switch(result, flight["sent"], flight["d"], rid, "adopted")
+            counts["switches"] += 1
+            return True
         if flight["base"] != sim_state["origin"]:
             counts["inconsistent"] += 1
             flight["outcome"] = "inconsistent"
@@ -454,6 +470,7 @@ def summarize(rows, reply_stats=None):
             wasted_inference_pct=100 * sum(r["wasted_inferences"] for r in items) / max(1, sum(r["inferences"] for r in items)),
             inconsistent=sum(r["inconsistent"] for r in items),
             backup_switches=sum(r["backup_switches"] for r in items),
+            stale_prefix_pct=100 * sum(r["stale_prefix"] for r in items) / max(1, sum(r["switches"] for r in items)),
             switches=sum(r["switches"] for r in items),
             d_underestimate_pct=100 * sum(1 for e in d_err if e > 0) / max(1, len(d_err)),
             d_error_mean_ticks=sum(d_err) / len(d_err) if d_err else None,
@@ -544,7 +561,8 @@ def run(config, config_path, output):
                                              initial["actions"], offsets[episode] + 1000.0 + warmup_ms, max_steps,
                                              control_ms=control_ms, service_ms=service_ms,
                                              s_min=spec.get("s_min", 4), predictor_spec=spec.get("predictor"),
-                                             action_ranges=action_ranges, warmup_ms=warmup_ms)
+                                             action_ranges=action_ranges, warmup_ms=warmup_ms,
+                                             adopt=spec.get("adopt", "compatible"))
                         replies = result.pop("replies")
                         append_replies(output / "replies.csv", (trace_name, method, task), episode, replies)
                         reply_stats.add((trace_name, method, task), replies)
@@ -572,7 +590,8 @@ def run(config, config_path, output):
 INT_FIELDS = ("episode", "seed", "steps", "stall_ticks", "requests", "inferences", "wasted_inferences",
               "server_busy", "server_stale", "switches", "backup_switches", "inconsistent", "expired_on_arrival",
               "mismatched_switches", "seq_timeouts", "datagrams_up", "datagrams_down", "dropped_up",
-              "dropped_down", "bytes_up", "bytes_down", "adopted_replies")
+              "dropped_down", "bytes_up", "bytes_down", "adopted_replies",
+              "stale_prefix", "older_than_executing")
 
 
 def read_rows(run_dir):

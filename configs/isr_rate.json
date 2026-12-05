@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "label": "SIMULATED: request rate (s_min 1 and 2) with newest-reply adoption; not live Wi-Fi",
+  "base_dir": "..",
+  "conditions": {
+    "strong":  {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a"},
+    "walking": {"trace": "runs/final/packet-trace/walking/test/hallway-20261205-153003-504847Z/phase_a"},
+    "delay30": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "extra_one_way_ms": 30},
+    "loss3":   {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.03},
+    "burst20": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.03, "burst": 20}
+  },
+  "tasks": ["grasp_easy", "catapult", "cartpole_thrust", "hard_lunar_lander", "mjc_half_cheetah", "mjc_swimmer",
+            "mjc_walker", "h17_unicycle", "chain_lander", "catcher_v3", "trampoline", "car_launch"],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": "all",
+  "offset_stride_s": 15,
+  "warmup_s": 5,
+  "control_ms": 20,
+  "service_ms": 10,
+  "methods": {
+    "SEQ_s1": {"mode": "seq", "s_min": 1, "adopt": "newest"},
+    "OR_s1":  {"mode": "or",  "s_min": 1, "adopt": "newest"},
+    "IS_s1":  {"mode": "is",  "s_min": 1, "adopt": "newest"},
+    "FIS_s1": {"mode": "fis", "s_min": 1, "adopt": "newest"},
+    "SEQ_s2": {"mode": "seq", "s_min": 2, "adopt": "newest"},
+    "OR_s2":  {"mode": "or",  "s_min": 2, "adopt": "newest"},
+    "IS_s2":  {"mode": "is",  "s_min": 2, "adopt": "newest"},
+    "FIS_s2": {"mode": "fis", "s_min": 2, "adopt": "newest"}
+  }
+}
