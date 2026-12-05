@@ -1,0 +1,93 @@
+{
+  "kind": "isr_trace_simulation",
+  "label": "SIMULATED trace-driven QUIC replay (logical time, local policy); not a live Wi-Fi rollout",
+  "config": {
+    "schema_version": 2,
+    "label": "SIMULATED trace-driven QUIC replay; not live Wi-Fi",
+    "base_dir": "..",
+    "conditions": {
+      "walking": {
+        "trace": "runs/final/packet-trace/walking/test/hallway-20261205-153003-504847Z/phase_a"
+      }
+    },
+    "tasks": [
+      "grasp_easy"
+    ],
+    "checkpoint_dir": "checkpoints/24/policies",
+    "seed": 42,
+    "episodes": "all",
+    "offset_stride_s": 5,
+    "warmup_s": 5,
+    "control_ms": 20,
+    "service_ms": 10,
+    "methods": {
+      "SEQ_d4": {
+        "mode": "seq",
+        "s_min": 4,
+        "predictor": {
+          "fixed_steps": 4
+        }
+      },
+      "OR_d4": {
+        "mode": "or",
+        "s_min": 4,
+        "predictor": {
+          "fixed_steps": 4
+        }
+      },
+      "IS_d4": {
+        "mode": "is",
+        "s_min": 4,
+        "predictor": {
+          "fixed_steps": 4
+        }
+      },
+      "FIS_d4": {
+        "mode": "fis",
+        "s_min": 4,
+        "predictor": {
+          "fixed_steps": 4
+        }
+      }
+    }
+  },
+  "status": "completed",
+  "traces": {
+    "runs/final/packet-trace/walking/test/hallway-20261205-153003-504847Z/phase_a": {
+      "stats": {
+        "up": {
+          "probes": 180000,
+          "loss_pct": 16.691666666666666,
+          "p50_ms": 43.472708839926604,
+          "p99_ms": 1250.3045323760605,
+          "max_ms": 9408.091841425246
+        },
+        "down": {
+          "probes": 179999,
+          "loss_pct": 15.765643142461903,
+          "p50_ms": 48.435315605623366,
+          "p99_ms": 4284.1619280770365,
+          "max_ms": 7625.611983991894
+        },
+        "base_rtt_ms": {
+          "min": 21.394261,
+          "p50": 22.247905,
+          "max": 871.759546
+        },
+        "clock_drift_ppm": -26.398869512958367,
+        "duration_s": 899.9949806999999
+      },
+      "sha256_up": "3b8c0c109a0408036bee7718a47d373d14780eaad910ecf20f245924b3c79bad",
+      "sha256_down": "59ddcf98954112d865c4f65d6e0d1fcc614aa746eb6871e98c3c293532a1e7f0"
+    }
+  },
+  "severe_late_reply": "reply latency more than 40 ms above the trace's median minimum RTT + inference",
+  "tasks": {
+    "grasp_easy": {
+      "checkpoint_sha256": "1a274db5022b405edaf2c8438b5d4a9d1f73847e9a32922aecbdca0b0230c01d",
+      "horizon": 8,
+      "max_steps": 256
+    }
+  },
+  "elapsed_s": 1987.5554685592651
+}

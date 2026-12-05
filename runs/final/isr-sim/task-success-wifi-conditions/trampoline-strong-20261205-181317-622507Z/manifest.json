@@ -1,0 +1,87 @@
+{
+  "kind": "isr_trace_simulation",
+  "label": "SIMULATED trace-driven QUIC replay (logical time, local policy); not a live Wi-Fi rollout",
+  "config": {
+    "schema_version": 2,
+    "label": "SIMULATED trace-driven QUIC replay; not live Wi-Fi",
+    "base_dir": "..",
+    "conditions": {
+      "strong": {
+        "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+        "methods": [
+          "SEQ",
+          "OR",
+          "IS",
+          "FIS"
+        ]
+      }
+    },
+    "tasks": [
+      "trampoline"
+    ],
+    "checkpoint_dir": "checkpoints/24/policies",
+    "seed": 42,
+    "episodes": "all",
+    "offset_stride_s": 5,
+    "warmup_s": 5,
+    "control_ms": 20,
+    "service_ms": 10,
+    "methods": {
+      "SEQ": {
+        "mode": "seq",
+        "s_min": 4
+      },
+      "OR": {
+        "mode": "or",
+        "s_min": 4
+      },
+      "IS": {
+        "mode": "is",
+        "s_min": 4
+      },
+      "FIS": {
+        "mode": "fis",
+        "s_min": 4
+      }
+    }
+  },
+  "status": "completed",
+  "traces": {
+    "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a": {
+      "stats": {
+        "up": {
+          "probes": 180000,
+          "loss_pct": 0.0,
+          "p50_ms": 13.157942775113582,
+          "p99_ms": 16.847275449262856,
+          "max_ms": 33.08561909939021
+        },
+        "down": {
+          "probes": 179999,
+          "loss_pct": 0.0,
+          "p50_ms": 14.465056618356764,
+          "p99_ms": 18.816616725329997,
+          "max_ms": 33.54290822516996
+        },
+        "base_rtt_ms": {
+          "min": 24.390872,
+          "p50": 25.012578,
+          "max": 25.484874
+        },
+        "clock_drift_ppm": -22.05699665802363,
+        "duration_s": 899.9949872
+      },
+      "sha256_up": "ca49f10bdee0a0be031caa084b5ccc2077ab5817aa3f21afa48ed4652baa0bd3",
+      "sha256_down": "ad6e14a6d6998222292e4546f355e8de6ffdd43056779e348f6af5939b873622"
+    }
+  },
+  "severe_late_reply": "reply latency more than 40 ms above the trace's median minimum RTT + inference",
+  "tasks": {
+    "trampoline": {
+      "checkpoint_sha256": "70b249e89a76916920768493e992b566fd7b0bc72614d271a24a2ad9a45f4414",
+      "horizon": 8,
+      "max_steps": 256
+    }
+  },
+  "elapsed_s": 2655.2358088493347
+}
