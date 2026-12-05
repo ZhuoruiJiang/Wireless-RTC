@@ -22,6 +22,7 @@ def make_server(host="127.0.0.1", port=8765, policy=None, response_delay=None):
                 except (EOFError, OSError, ValueError):
                     return
                 start = time.perf_counter()
+                received_wall_ns = time.time_ns()
                 try:
                     operation = request.get("operation")
                     if operation == "probe":
@@ -44,6 +45,8 @@ def make_server(host="127.0.0.1", port=8765, policy=None, response_delay=None):
                         raise ValueError("Unsupported operation or no policy loaded")
                     response = dict(request_id=request["request_id"], status="ok",
                                     server_ms=(time.perf_counter()-start)*1000, **result)
+                    if operation == "probe":  # server clock, for uplink/downlink and load analysis
+                        response.update(server_recv_wall_ns=received_wall_ns, server_reply_wall_ns=time.time_ns())
                 except (ValueError, KeyError, TypeError) as exc:
                     response = dict(request_id=request.get("request_id"), status="error", error=str(exc))
                 try:

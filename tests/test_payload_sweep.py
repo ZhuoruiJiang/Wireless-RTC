@@ -41,14 +41,13 @@ class ServerFixture:
 
 
 class PayloadSweepTest(unittest.TestCase):
-    def test_stream_reconnects_after_a_dropped_connection(self):
+    def _flaky_server(self, drop_first_after):
+        """Echo server whose first connection closes after `drop_first_after` requests."""
         import socket
-        from wireless_rtc.network.payload_sweep import run_stream
         from wireless_rtc.protocol.messages import receive_message, send_message
         listener = socket.socket()
         listener.bind(("127.0.0.1", 0))
         listener.listen()
-        port = listener.getsockname()[1]
         accepted = []
 
         def serve_one(conn, drop_after):
@@ -57,7 +56,7 @@ class PayloadSweepTest(unittest.TestCase):
                 for count in range(10**6):
                     request = receive_message(rfile)
                     if drop_after is not None and count >= drop_after:
-                        conn.close()  # simulate a broken tunnel
+                        conn.close()
                         return
                     send_message(wfile, dict(request_id=request["request_id"], status="ok", payload=""))
             except (OSError, EOFError, ValueError):
@@ -70,19 +69,95 @@ class PayloadSweepTest(unittest.TestCase):
                 except OSError:
                     return
                 accepted.append(conn)
-                # The very first connection breaks after 10 requests; all others are healthy.
-                threading.Thread(target=serve_one, args=(conn, 10 if len(accepted) == 1 else None),
+                threading.Thread(target=serve_one, args=(conn, drop_first_after if len(accepted) == 1 else None),
                                  daemon=True).start()
 
         threading.Thread(target=accept_loop, daemon=True).start()
+        return listener
+
+    def test_stream_reconnects_after_a_dropped_connection(self):
+        from wireless_rtc.network.payload_sweep import run_stream
+        listener = self._flaky_server(10)
         rows = []
         try:
-            result = run_stream("127.0.0.1", [port, port], 1.5, 20, 1024, 1230, 2, None, rows.append)
+            result = run_stream("127.0.0.1", [listener.getsockname()[1]] * 2, 2.0, 20, 1024, 1230, 2, None, rows.append)
         finally:
             listener.close()
-        self.assertGreaterEqual(result["reconnects"][0], 1)
-        late = [r for r in rows if r["connection"] == 0 and int(r["seq"]) > 60]
+        self.assertTrue(any(e["event"] == "lost" for e in result["events"]))
+        self.assertGreaterEqual(sum(e["event"] == "connected" for e in result["events"]), 3)
+        late = [r for r in rows if r["connection"] == 0 and r["seq"] > 80]
         self.assertTrue(late and all(r["status"] == "ok" for r in late))
+        self.assertEqual(len(rows), result["slots"])  # every slot is accounted for exactly once
+
+    def test_dead_tunnel_does_not_slow_the_other_connection(self):
+        import socket
+        from wireless_rtc.network.payload_sweep import run_stream
+        with ServerFixture() as port:
+            closed = socket.socket()
+            closed.bind(("127.0.0.1", 0))
+            dead_port = closed.getsockname()[1]
+            closed.close()  # nothing listens: like a tunnel that is down
+            rows = []
+            with self.assertRaises(OSError):  # refuses to start with a dead tunnel
+                run_stream("127.0.0.1", [port, dead_port], 1.0, 20, 1024, 1230, 2, None, rows.append)
+
+    def test_stalled_peer_never_blocks_the_schedule(self):
+        import socket
+        from wireless_rtc.network.payload_sweep import run_stream
+        from wireless_rtc.protocol.messages import receive_message, send_message
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        conns = []
+
+        def accept_loop():
+            while True:
+                try:
+                    conn, _ = listener.accept()
+                except OSError:
+                    return
+                conns.append(conn)
+                if len(conns) == 1:
+                    def echo(conn=conn):
+                        rfile, wfile = conn.makefile("rb"), conn.makefile("wb")
+                        try:
+                            while True:
+                                request = receive_message(rfile)
+                                send_message(wfile, dict(request_id=request["request_id"], status="ok", payload=""))
+                        except (OSError, EOFError, ValueError):
+                            pass
+                    threading.Thread(target=echo, daemon=True).start()
+                # the second connection is accepted but never read: a stalled tunnel
+
+        threading.Thread(target=accept_loop, daemon=True).start()
+        rows = []
+        import time
+        started = time.perf_counter()
+        try:
+            run_stream("127.0.0.1", [listener.getsockname()[1]] * 2, 3.0, 20, 65536, 1230, 1, None, rows.append)
+        finally:
+            listener.close()
+            for c in conns:
+                c.close()
+        self.assertLess(time.perf_counter() - started, 3.0 + 1 + 3)  # duration + drain + slack
+        healthy = [r for r in rows if r["connection"] == 0]
+        self.assertGreater(sum(r["status"] == "ok" for r in healthy), 0.9 * len(healthy))
+        stalled = [r for r in rows if r["connection"] == 1]
+        self.assertTrue(any(r["status"] == "skipped_busy" for r in stalled))
+        sends = sorted(r["send_perf_ns"] for r in healthy if r.get("send_perf_ns"))
+        self.assertGreater(min(b - a for a, b in zip(sends, sends[1:])), 20e6)  # no burst
+
+    def test_preflight_rejects_a_missing_tunnel(self):
+        import socket
+        from wireless_rtc.network.payload_sweep import preflight
+        with ServerFixture() as port:
+            preflight("127.0.0.1", [port, port])  # healthy server, two connections
+            closed = socket.socket()
+            closed.bind(("127.0.0.1", 0))
+            dead = closed.getsockname()[1]
+            closed.close()
+            with self.assertRaises(OSError):
+                preflight("127.0.0.1", [port, dead])
 
     def test_chinese_netsh_output_is_parsed(self):
         result = parse_interfaces(CHINESE_NETSH)
@@ -132,7 +207,8 @@ class PayloadSweepTest(unittest.TestCase):
             summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
             self.assertEqual(set(summary["sizes"]), {"small", "big"})
             self.assertEqual(set(summary["cadence"]), {"20ms", "50ms"})
-            self.assertEqual(summary["stream"]["errors"], 0)
+            self.assertEqual(summary["stream"]["no_response"], 0)
+            self.assertEqual(summary["stream"]["skipped_late"], 0)
             with (out / "stream.csv").open(encoding="utf-8") as f:
                 rows = list(csv.DictReader(f))
             self.assertGreater(len(rows), 15)

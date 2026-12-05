@@ -17,3 +17,5 @@
 data/**/*.csv filter=lfs diff=lfs merge=lfs -text
 **/sizes.csv filter=lfs diff=lfs merge=lfs -text
 **/stream.csv filter=lfs diff=lfs merge=lfs -text
+**/cadence.csv filter=lfs diff=lfs merge=lfs -text
+**/ping_*.csv filter=lfs diff=lfs merge=lfs -text

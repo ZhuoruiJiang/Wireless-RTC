@@ -60,7 +60,7 @@
       100,
       500
     ],
-    "block_s": 20,
-    "note": "Kinetix-sized serial requests at 3 request rates in alternating 20 s blocks"
+    "block_s": 15,
+    "note": "Kinetix-sized serial requests at 3 request rates in alternating 15 s blocks; pings paused"
   }
 }

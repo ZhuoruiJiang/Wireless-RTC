@@ -5,6 +5,7 @@ import csv
 import ctypes
 import json
 import platform
+import re
 import socket
 import struct
 import subprocess
@@ -67,7 +68,8 @@ def wlan_events(since_ms):
     if platform.system() != "Windows":
         return ""
     query = f"*[System[TimeCreated[timediff(@SystemTime) <= {int(since_ms)}]]]"
-    return _run(["wevtutil", "qe", "Microsoft-Windows-WLAN-AutoConfig/Operational", f"/q:{query}", "/f:text"], 60)
+    text = _run(["wevtutil", "qe", "Microsoft-Windows-WLAN-AutoConfig/Operational", f"/q:{query}", "/f:text"], 60)
+    return redact(text)
 
 
 class _IpOptions(ctypes.Structure):
@@ -93,6 +95,7 @@ class IcmpPinger:
         self.path, self.target, self.interval_ms, self.timeout_ms = path, target, interval_ms, timeout_ms
         self.enabled = platform.system() == "Windows" and target is not None
         self.stop = threading.Event()
+        self.paused = threading.Event()  # set: send nothing (e.g. while measuring idle cadence)
 
     @staticmethod
     def responds(target, attempts=3, timeout_ms=1000):
@@ -139,6 +142,9 @@ class IcmpPinger:
                 remaining = (deadline - time.perf_counter_ns()) / 1e9
                 if remaining > 0 and self.stop.wait(remaining):
                     break
+                if self.paused.is_set():
+                    seq += 1
+                    continue
                 row = dict(seq=seq, target=self.target, send_monotonic_ns=time.monotonic_ns(),
                            send_perf_ns=time.perf_counter_ns(), error="")
                 status, icmp_rtt = self._echo(handle, address, data, buffer)
@@ -174,8 +180,44 @@ class IcmpPinger:
             self.file.close()
 
 
+_PRIVATE_LINE = re.compile(r"(physical address|物理地址|computername|computer:|user name|user:|用户|identity|身份|"
+                           r"guid|mac address|mac 地址|mac地址|hostname|计算机)", re.IGNORECASE)
+
+
+_IDENTIFIERS = None
+
+
+def _local_identifiers():
+    """This computer's adapter MAC addresses, host name and user name (scrubbed everywhere)."""
+    global _IDENTIFIERS
+    if _IDENTIFIERS is None:
+        import getpass
+        found = set()
+        if platform.system() == "Windows":
+            for mac in powershell("(Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue).MacAddress").split():
+                mac = mac.strip().lower().replace("-", ":")
+                if re.fullmatch(r"([0-9a-f]{2}:){5}[0-9a-f]{2}", mac):
+                    found |= {mac, mac.replace(":", "-")}
+        for name in (socket.gethostname(), getpass.getuser()):
+            if name and len(name) >= 3:
+                found.add(name.lower())
+        _IDENTIFIERS = sorted(found, key=len, reverse=True)
+    return _IDENTIFIERS
+
+
+def redact(text):
+    """Remove what identifies the laptop or the user: lines labelled as adapter MAC/GUID,
+    computer, user or 802.1X identity, and this computer's MAC addresses, host name and
+    user name wherever they appear. Access-point BSSIDs and SSIDs are kept."""
+    text = "\n".join("<redacted>" if _PRIVATE_LINE.search(line) else line for line in text.splitlines())
+    for identifier in _local_identifiers():
+        text = re.sub(re.escape(identifier), "<redacted>", text, flags=re.IGNORECASE)
+    return text
+
+
 def write_snapshot(path, sections):
-    path.write_text(json.dumps(sections, indent=2, ensure_ascii=False), encoding="utf-8")
+    clean = {k: redact(v) if isinstance(v, str) else v for k, v in sections.items()}
+    path.write_text(json.dumps(clean, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def resolve_ipv4(host):
@@ -186,22 +228,25 @@ def resolve_ipv4(host):
 
 
 def route_snapshot(server_ip):
-    """Interface and next hop Windows uses for the server, plus the first three hops."""
+    """Interface and next hop Windows uses for the server, the first six hops, and the
+    laptop's SSH connections (shows IPv4 vs IPv6 and the local interface address)."""
     if platform.system() != "Windows" or server_ip is None:
         return ""
     route = powershell(f"Find-NetRoute -RemoteIPAddress {server_ip} | Format-List | Out-String -Width 200")
-    hops = _run(["tracert", "-d", "-h", "3", "-w", "500", server_ip], 60)
-    return route + "\n" + hops
+    hops = _run(["tracert", "-d", "-h", "6", "-w", "500", server_ip], 90)
+    ssh = powershell("Get-NetTCPConnection -RemotePort 22 -State Established -ErrorAction SilentlyContinue | "
+                     "Format-Table -AutoSize LocalAddress,LocalPort,RemoteAddress,RemotePort,OwningProcess | Out-String -Width 200")
+    return route + "\n" + hops + "\nSSH connections:\n" + ssh
 
 
-def pick_ping_targets(server_ip, max_hops=3):
+def pick_ping_targets(server_ip, max_hops=6):
     """Responsive ICMP targets: the first answering router on the path to the server
     (just behind the Wi-Fi hop; campus gateways often ignore echo) and the server."""
     import re
     targets = {}
     if platform.system() != "Windows" or server_ip is None:
         return targets
-    hops = _run(["tracert", "-d", "-h", str(max_hops), "-w", "500", server_ip], 60)
+    hops = _run(["tracert", "-d", "-h", str(max_hops), "-w", "500", server_ip], 90)
     for line in hops.splitlines():
         match = re.match(r"^\s*(\d+)\s+.*?(\d+\.\d+\.\d+\.\d+)\s*$", line)
         if match and match.group(2) != server_ip and IcmpPinger.responds(match.group(2)):
