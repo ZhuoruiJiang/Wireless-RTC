@@ -1,7 +1,8 @@
-# ISR: freshness-first independent-stream requests
+# FIS: Freshness-first Independent Streams
 
-Status: design, 2026-12-05. Not implemented yet. Replaces the earlier ISR prototype,
-which kept every stream reliable until delivery (called ISR-A below).
+Status: design, 2026-12-05. Replaces the earlier ISR (Independent-Stream Requests)
+prototype, which kept every stream reliable until delivery (called IS below).
+Names: SEQ (formerly B0), OR, IS (formerly ISR-A), FIS (formerly ISR).
 
 ## 1. Goal
 
@@ -16,12 +17,12 @@ fresher observation waits for one whose observation is about to expire. Result:
 older observations at execution and, when nothing arrives in time, an empty action
 buffer (stall).
 
-ISR keeps every request independent at the transport layer **and treats stale data
+FIS keeps every request independent at the transport layer **and treats stale data
 as worthless**: once a request or reply is superseded by a fresher one it is
 cancelled, not retransmitted. A request that has to wait for a retransmission is
 already stale; the bandwidth and the inference slot are better spent on the newer one.
 
-ISR cannot help during a link outage, when nothing gets through on any stream. Its
+FIS cannot help during a link outage, when nothing gets through on any stream. Its
 benefit comes from losses while the link still delivers (see section 7).
 
 ## 2. Transport
@@ -75,7 +76,7 @@ Single inference slot, reject while busy, no queue (unchanged).
 
 1. **Skip stale requests.** If an arriving request's observation_tick is not newer
    than the newest tick already inferred, reset its stream with `STALE_AT_SERVER`
-   and do not run inference. Under ISR a newer request can overtake an older one.
+   and do not run inference. Under FIS a newer request can overtake an older one.
 2. **A new reply supersedes older replies.** When the reply for tick t is sent,
    reset every reply stream for an older tick that is still being transmitted.
 3. **Busy rejections** are sent as a short reply with status `busy` and are excluded
@@ -89,12 +90,12 @@ reply delays). The methods change which delays the client observes:
 
 - OR: replies queued behind a loss arrive late together; delays are inflated by
   head-of-line blocking, so d_hat is biased high (longer prefix, more stale actions).
-- ISR: slow requests are often cancelled and their delay is never observed; using
+- FIS: slow requests are often cancelled and their delay is never observed; using
   only completed replies would bias d_hat low, and during an outage (everything
   cancelled or outstanding) d_hat would not react at all.
 
 What d_hat must predict is the delay of the reply that will actually be executed.
-Under ISR a slow request is usually superseded, so the adopted replies are the
+Under FIS a slow request is usually superseded, so the adopted replies are the
 faster part of the distribution; predicting from them is the right target, as long
 as outages are still seen. Rules, identical for every method:
 
@@ -117,14 +118,14 @@ Same policy, fixed s_min = 2, single inference server for all.
 
 | Method | In flight | Transport | Stale data |
 |---|---|---|---|
-| B0: fixed two-step single request | 1 | one stream | n/a |
+| SEQ: fixed s_min single request | 1 | one stream | n/a |
 | OR | several | one shared stream | retransmitted |
-| ISR-A (ablation) | several | stream per request | retransmitted |
-| **ISR** | several | stream per request | **cancelled** (rules 3.1-3.3, 4.1-4.2) |
+| IS (ablation) | several | stream per request | retransmitted |
+| **FIS** | several | stream per request | **cancelled** (rules 3.1-3.3, 4.1-4.2) |
 
-ISR-A isolates the value of abandoning stale data from the value of independence.
+IS isolates the value of abandoning stale data from the value of independence.
 
-OR is evaluated on a single QUIC stream, not TCP, so that OR and ISR share the same
+OR is evaluated on a single QUIC stream, not TCP, so that OR and FIS share the same
 transport stack and network and differ only in stream use. A single QUIC stream has
 TCP's semantics (reliable, in-order delivery; a lost packet blocks everything behind
 it). Recorded TCP (payload-sweep stream phase) shows that blocking: on one connection a
@@ -175,7 +176,7 @@ New package `src/wireless_rtc/isr/`, tests under `tests/`:
 3. Server (single slot, busy reject, stale skip, reply supersession).
 4. Client scheduler and cancellation rules; censored delay predictor.
 5. Episode runner with `KinetixPolicy`, reusing the control loop of `trace_replay.py`.
-6. Unit tests: under controlled loss, ISR cancels the superseded streams, newer
+6. Unit tests: under controlled loss, FIS cancels the superseded streams, newer
    requests are not blocked, and no reset stream is retransmitted.
 
 Implementation note: whether an upload is fully acknowledged (rule 3.2) is read from

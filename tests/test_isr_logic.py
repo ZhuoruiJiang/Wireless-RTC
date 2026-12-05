@@ -5,8 +5,8 @@ from wireless_rtc.isr.logic import (ClientBook, ServerBook, CensoredQuantile, SU
 
 
 class ClientBookTest(unittest.TestCase):
-    def test_adopting_newer_reply_cancels_older_live_requests_in_isr(self):
-        book = ClientBook("isr")
+    def test_adopting_newer_reply_cancels_older_live_requests_in_fis(self):
+        book = ClientBook("fis")
         book.sent(1, tick=0, now_ms=0)
         book.upload_acknowledged(1)
         book.sent(2, tick=2, now_ms=40)
@@ -18,8 +18,8 @@ class ClientBookTest(unittest.TestCase):
         self.assertTrue(cancels[0].stop_reply)
         self.assertEqual(book.requests[1].state, "cancelled")
 
-    def test_or_and_isr_a_never_cancel(self):
-        for mode in ("or", "isr_a"):
+    def test_or_and_is_never_cancel(self):
+        for mode in ("or", "is"):
             book = ClientBook(mode)
             book.sent(1, tick=0, now_ms=0)
             self.assertEqual(book.sent(2, tick=2, now_ms=100), [])
@@ -27,13 +27,13 @@ class ClientBookTest(unittest.TestCase):
             self.assertEqual(book.tick(50), [])
 
     def test_stuck_upload_is_reset_when_a_newer_request_is_sent(self):
-        book = ClientBook("isr")
+        book = ClientBook("fis")
         book.sent(1, tick=0, now_ms=0)
         cancels = book.sent(2, tick=2, now_ms=40)
         self.assertEqual([(c.request_id, c.code, c.reset_upload) for c in cancels], [(1, UPLOAD_STUCK, True)])
 
     def test_transport_probe_timeout_extends_the_upload_deadline(self):
-        book = ClientBook("isr")
+        book = ClientBook("fis")
         book.sent(1, tick=0, now_ms=0)
         # 30 ms RTT path: PTO ~ 63 ms, so an unacknowledged upload 40 ms old is not stuck yet
         self.assertEqual(book.sent(2, tick=2, now_ms=40, upload_deadline_ms=63), [])
@@ -41,19 +41,19 @@ class ClientBookTest(unittest.TestCase):
         self.assertEqual([(c.request_id, c.code) for c in cancels], [(1, UPLOAD_STUCK)])
 
     def test_recent_unacked_upload_is_kept(self):
-        book = ClientBook("isr")
+        book = ClientBook("fis")
         book.sent(1, tick=0, now_ms=0)
         self.assertEqual(book.sent(2, tick=1, now_ms=20), [])
 
     def test_expired_requests_are_cancelled(self):
-        book = ClientBook("isr", horizon=8)
+        book = ClientBook("fis", horizon=8)
         book.sent(1, tick=0, now_ms=0)
         book.upload_acknowledged(1)
         self.assertEqual(book.tick(7), [])
         self.assertEqual([(c.request_id, c.code) for c in book.tick(8)], [(1, EXPIRED)])
 
     def test_late_older_reply_is_not_adopted(self):
-        book = ClientBook("isr_a")
+        book = ClientBook("is")
         book.sent(1, tick=0, now_ms=0)
         book.sent(2, tick=2, now_ms=40)
         self.assertTrue(book.reply(2, now_ms=60)[0])
@@ -61,7 +61,7 @@ class ClientBookTest(unittest.TestCase):
         self.assertEqual(book.adopted_tick, 2)
 
     def test_busy_reply_is_not_adopted(self):
-        book = ClientBook("isr")
+        book = ClientBook("fis")
         book.sent(1, tick=0, now_ms=0)
         self.assertEqual(book.reply(1, now_ms=10, busy=True), (False, []))
         self.assertEqual(book.requests[1].state, "busy")
@@ -69,7 +69,7 @@ class ClientBookTest(unittest.TestCase):
 
 class ServerBookTest(unittest.TestCase):
     def test_busy_and_stale(self):
-        server = ServerBook("isr")
+        server = ServerBook("fis")
         self.assertEqual(server.arrived(4), "accept")
         self.assertEqual(server.arrived(6), "busy")
         server.finished(1, 4)
@@ -83,7 +83,7 @@ class ServerBookTest(unittest.TestCase):
         self.assertEqual(server.arrived(2), "accept")
 
     def test_new_reply_supersedes_older_replies_in_transit(self):
-        server = ServerBook("isr")
+        server = ServerBook("fis")
         server.arrived(2)
         self.assertEqual(server.finished(10, 2), [])
         server.arrived(4)
@@ -94,7 +94,7 @@ class ServerBookTest(unittest.TestCase):
 
 class CensoredQuantileTest(unittest.TestCase):
     def test_outstanding_requests_raise_the_estimate(self):
-        book = ClientBook("isr")
+        book = ClientBook("fis")
         for i in range(4):
             book.sent(i, tick=2 * i, now_ms=40 * i)
             book.reply(i, now_ms=40 * i + 30)

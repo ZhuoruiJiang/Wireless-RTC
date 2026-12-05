@@ -17,9 +17,9 @@
   "control_ms": 20,
   "service_ms": 10,
   "methods": {
-    "B0": {"mode": "b0", "s_min": 4},
+    "SEQ": {"mode": "seq", "s_min": 4},
     "OR": {"mode": "or", "s_min": 4},
-    "ISR_A": {"mode": "isr_a", "s_min": 4},
-    "ISR": {"mode": "isr", "s_min": 4}
+    "IS": {"mode": "is", "s_min": 4},
+    "FIS": {"mode": "fis", "s_min": 4}
   }
 }

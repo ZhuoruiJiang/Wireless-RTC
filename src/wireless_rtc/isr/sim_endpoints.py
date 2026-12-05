@@ -1,8 +1,8 @@
 """Client and server applications over SimQuic, with the rules of isr.logic.
 
-The same transport behaviour as the live probe (isr.live_quic): B0/OR use one
-shared bidirectional stream, ISR-A/ISR open a stream per request (FIN on request
-and reply), ISR cancels superseded/expired/stuck requests with RESET_STREAM and
+The same transport behaviour as the live probe (isr.live_quic): SEQ/OR use one
+shared bidirectional stream, IS/FIS open a stream per request (FIN on request
+and reply), FIS cancels superseded/expired/stuck requests with RESET_STREAM and
 STOP_SENDING, and the server skips stale requests and resets superseded replies.
 
 Payload objects (observation, chunk) travel next to the byte stream: each frame
@@ -68,7 +68,7 @@ class SimEndpoints:
 
     @property
     def shared(self):
-        return self.mode in ("b0", "or")
+        return self.mode in ("seq", "or")
 
     # ------------------------------------------------------------------ client
 

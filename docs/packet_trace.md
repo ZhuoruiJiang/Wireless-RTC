@@ -1,7 +1,7 @@
 # Packet-trace recording session
 
 One command per location (about 21 minutes) records the network at packet level so that
-the ISR experiments can be simulated afterwards (docs/isr_design.md, section 7). Windows
+the FIS experiments can be simulated afterwards (docs/isr_design.md, section 7). Windows
 laptop; the server is the Dallas Linode (45.56.67.233), which is reachable over UDP.
 
 ## What it records
@@ -9,7 +9,7 @@ laptop; the server is the Dallas Linode (45.56.67.233), which is reachable over 
 | Phase | Default | Traffic | Used for |
 |---|---|---|---|
 | A | 15 min | 64 B probes every 5 ms in **both** directions (independent schedules), plus a 5.6 KB request (5 datagrams) every 40 ms up and a 1.2 KB reply every 40 ms down | The trace that drives the simulator: per-packet loss and one-way delay, per direction |
-| B | 5 min | The 5 ms probes in both directions, plus live QUIC **OR** (one shared stream) and **ISR** (stream per request, freshness-first cancellation), each a 5.6 KB request every 40 ms, 10 ms server hold, 1.2 KB reply | Checking the simulator against what QUIC really did on the same link |
+| B | 5 min | The 5 ms probes in both directions, plus live QUIC **OR** (one shared stream) and **FIS** (stream per request, freshness-first cancellation), each a 5.6 KB request every 40 ms, 10 ms server hold, 1.2 KB reply | Checking the simulator against what QUIC really did on the same link |
 
 In phase B the 5 ms probes run in a separate process, so pauses of the QUIC process
 cannot stall the trace. Also: Wi-Fi telemetry every 500 ms, TCP/CPU/AC counters every 5 s, environment snapshots

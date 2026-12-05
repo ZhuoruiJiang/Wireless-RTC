@@ -1,7 +1,7 @@
 """Check the simulator against the live QUIC probe of a packet-trace phase B.
 
 Phase B recorded the 5 ms probes (the link) and, on the same link at the same
-time, live QUIC OR and ISR probes (5.6 KB request every 40 ms, 10 ms server hold,
+time, live QUIC OR and FIS probes (5.6 KB request every 40 ms, 10 ms server hold,
 1.2 KB reply). Here the same probe workload runs in the simulator over the trace
 of those probes, starting at the trace time where the live requests started, and
 the per-mode outcomes are compared with what the live probe recorded.
@@ -41,9 +41,12 @@ def outcome(requests, horizon_ms=160.0):
                 adopted_p50_ms=q(.5), adopted_p95_ms=q(.95))
 
 
+LEGACY_MODE = {"fis": "isr", "is": "isr_a"}   # names used by the probe when the sessions were recorded
+
+
 def live_outcome(run_dir, mode):
     with open(Path(run_dir) / "phase_b" / "quic_requests.csv", newline="") as f:
-        rows = [r for r in csv.DictReader(f) if r["mode"] == mode]
+        rows = [r for r in csv.DictReader(f) if r["mode"] in (mode, LEGACY_MODE.get(mode))]
     norm = lambda r: r["state"] + (f":{r['reason']}" if r["reason"] else "")
     return outcome([(norm(r), float(r["latency_ms"]) if r["latency_ms"] else None, r["adopted"] == "1")
                     for r in rows])
@@ -73,7 +76,7 @@ def simulate_probe(link, mode, start_ms, duration_s, tick_parity, service_ms=10.
     return out
 
 
-def validate(run_dir, modes=("or", "isr"), duration_s=None):
+def validate(run_dir, modes=("or", "fis"), duration_s=None):
     run_dir = Path(run_dir)
     link = TraceLink(run_dir / "phase_b")
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))

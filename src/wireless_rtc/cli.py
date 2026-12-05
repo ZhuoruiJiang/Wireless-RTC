@@ -104,7 +104,7 @@ def main(argv=None):
     sweep.add_argument("--wifi-interface")
     sweep.add_argument("--wifi-interval-ms", type=float, default=500)
     sweep.add_argument("--notes", default="", help="Location, route, link (Wi-Fi/cellular), anything unusual")
-    ptrace = commands.add_parser("packet-trace", help="One session: UDP packet trace (phase A) and live QUIC OR/ISR check (phase B)")
+    ptrace = commands.add_parser("packet-trace", help="One session: UDP packet trace (phase A) and live QUIC OR/FIS check (phase B)")
     add_output_arguments(ptrace)
     ptrace.set_defaults(experiment="final", split="test")
     ptrace.add_argument("--server", default="45.56.67.233", help="UDP-reachable server running packet-trace-server")

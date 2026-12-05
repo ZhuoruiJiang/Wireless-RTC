@@ -1,4 +1,4 @@
-"""Trace-driven RTC experiments: B0, OR, ISR-A and ISR over recorded Wi-Fi.
+"""Trace-driven RTC experiments: SEQ, OR, IS and FIS over recorded Wi-Fi.
 
 SIMULATED. The Kinetix physics and the policy run locally; requests and replies
 travel as real QUIC (aioquic) between a client and a server endpoint in logical
@@ -31,7 +31,7 @@ from wireless_rtc.tasks import TASKS, task_checkpoint
 
 LABEL = "SIMULATED trace-driven QUIC replay (logical time, local policy); not a live Wi-Fi rollout"
 REQUEST_BYTES, REPLY_BYTES = 5664, 1230
-METHOD_MODES = ("b0", "or", "isr_a", "isr")
+METHOD_MODES = ("seq", "or", "is", "fis")
 
 
 class Predictor:
@@ -84,7 +84,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
     current = dict(tick=0)
     sim_state = dict(chunk=initial_actions, origin=0, backup=None)   # backup: (chunk, sent tick, d)
     counts = dict(switches=0, backup_switches=0, inconsistent=0, expired_on_arrival=0,
-                  mismatched_switches=0, b0_timeouts=0)
+                  mismatched_switches=0, seq_timeouts=0)
     d_errors = []
 
     def switch(chunk, sent, d, rid, outcome):
@@ -146,7 +146,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
         t = start_ms + tick * control_ms
         current["tick"] = tick
         ep.advance(t)                          # replies arriving by this tick boundary
-        ep.tick(tick)                          # ISR: cancel expired requests
+        ep.tick(tick)                          # FIS: cancel expired requests
         backup = sim_state["backup"]
         if backup is not None and tick - backup[1] >= horizon:
             sim_state["backup"] = backup = None
@@ -157,11 +157,11 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
         chunk, origin = sim_state["chunk"], sim_state["origin"]
         offset = tick - origin
         runway = max(0, horizon - offset)
-        if mode == "b0":
+        if mode == "seq":
             for r in ep.book.live():
                 if tick - flights[r.request_id]["sent"] > loss_timeout_ticks:
-                    r.state, r.reason = "lost", "b0_timeout"
-                    counts["b0_timeouts"] += 1
+                    r.state, r.reason = "lost", "seq_timeout"
+                    counts["seq_timeouts"] += 1
             send = not ep.book.live() and tick >= last_sent + s_min
         else:
             send = tick >= last_sent + s_min
@@ -293,7 +293,7 @@ def episode_offsets(duration_ms, episodes, episode_ms, stride_ms):
 class RandomLossLink:
     """A recorded trace plus independent random packet loss (each datagram, each
     direction, dropped with probability `loss`). Isolates the per-packet loss and
-    retransmission case that ISR targets. The random stream is seeded per episode
+    retransmission case that FIS targets. The random stream is seeded per episode
     and identical for every method; methods send different packets, so the
     realised losses are statistically, not packet-for-packet, the same."""
 
@@ -534,7 +534,7 @@ def run(config, config_path, output):
 
 INT_FIELDS = ("episode", "seed", "steps", "stall_ticks", "requests", "inferences", "wasted_inferences",
               "server_busy", "server_stale", "switches", "backup_switches", "inconsistent", "expired_on_arrival",
-              "mismatched_switches", "b0_timeouts", "datagrams_up", "datagrams_down", "dropped_up",
+              "mismatched_switches", "seq_timeouts", "datagrams_up", "datagrams_down", "dropped_up",
               "dropped_down", "bytes_up", "bytes_down", "adopted_replies")
 
 

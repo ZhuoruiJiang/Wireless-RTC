@@ -81,7 +81,7 @@ class LiveQuicLoopbackTest(unittest.TestCase):
                     lambda: relay(("127.0.0.1", server_port)), local_addr=("127.0.0.1", port))
             try:
                 return await run_probe("127.0.0.1", port, root / "client", duration_s,
-                                       modes=("or", "isr_a", "isr"), qlog=False)
+                                       modes=("or", "is", "fis"), qlog=False)
             finally:
                 server.cancel()
 
@@ -97,13 +97,13 @@ class LiveQuicLoopbackTest(unittest.TestCase):
             latency = sorted(r.reply_ms - r.sent_ms for r in reqs)
             self.assertGreaterEqual(latency[len(latency) // 2], 9.0, mode)   # 10 ms server hold
 
-    def test_isr_cancels_and_or_blocks_under_blackouts(self):
+    def test_fis_cancels_and_or_blocks_under_blackouts(self):
         books = self.run_probe(6.0, relay=lambda up: LossyRelay(up, blackout_s=0.3, every_s=1.0))
-        isr, orr = books["isr"], books["or"]
-        self.assertTrue(any(r.state in ("cancelled", "server_cancelled") for r in isr.requests.values()))
+        fis, orr = books["fis"], books["or"]
+        self.assertTrue(any(r.state in ("cancelled", "server_cancelled") for r in fis.requests.values()))
         self.assertFalse(any(r.state == "cancelled" for r in orr.requests.values()))
         worst = lambda book: max(r.reply_ms - r.sent_ms for r in book.requests.values() if r.adopted)
-        self.assertLess(worst(isr), worst(orr))     # head-of-line blocking only on the shared stream
+        self.assertLess(worst(fis), worst(orr))     # head-of-line blocking only on the shared stream
 
 
 if __name__ == "__main__":

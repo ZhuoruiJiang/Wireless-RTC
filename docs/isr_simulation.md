@@ -1,4 +1,4 @@
-# Trace-driven simulation of B0, OR, ISR-A and ISR
+# Trace-driven simulation of SEQ, OR, IS and FIS
 
 All results from this procedure are **SIMULATED** and labelled so in every manifest.
 They replay recorded Wi-Fi (docs/packet_trace.md); they are not live rollouts.
@@ -9,16 +9,16 @@ They replay recorded Wi-Fi (docs/packet_trace.md); they are not live rollouts.
 |---|---|
 | Robot and task | Kinetix physics, 20 ms ticks, chunks of H = 8 (catcher_v3, hard_lunar_lander, mjc_walker) |
 | Policy | Real checkpoints (`checkpoints/24/policies`), guided RTC inference on the GPU; the sampling key depends on the episode seed and observation tick only, so every method gets the same sample for the same observation |
-| Server | One inference slot, busy rejection, no queue; inference time charged as 10 ms (CPU inference measured on the Dallas server); ISR skips stale requests and resets superseded replies |
-| Transport | Two real aioquic 1.9.2 endpoints in logical time (`isr/sim_quic.py`); B0/OR one shared stream, ISR-A/ISR a stream per request; ISR cancels as in `isr/logic.py` |
+| Server | One inference slot, busy rejection, no queue; inference time charged as 10 ms (CPU inference measured on the Dallas server); FIS skips stale requests and resets superseded replies |
+| Transport | Two real aioquic 1.9.2 endpoints in logical time (`isr/sim_quic.py`); SEQ/OR one shared stream, IS/FIS a stream per request; FIS cancels as in `isr/logic.py` |
 | Link | Every datagram dropped or delayed as the recorded 5 ms probe of the same direction that left at or after its send time (`isr/trace_link.py`); FIFO per direction, as recorded |
-| Client | Requests every s_min = 4 ticks (B0: only with nothing in flight); censored rolling-p50 delay prediction for the guidance prefix (or fixed d = 4 in the ablation) |
+| Client | Requests every s_min = 4 ticks (SEQ: only with nothing in flight); censored rolling-p50 delay prediction for the guidance prefix (or fixed d = 4 in the ablation) |
 
 Adoption follows the handoff rules: a reply whose guidance prefix was built on the
 executing chunk switches immediately; an unexpired reply built on another chunk is
 kept as a backup (newest wins) and used only when the executing chunk runs out; a
 reply older than H ticks is discarded. On the Dallas path a reply takes ~45 ms
-(> 2 ticks), so with a request every 2 ticks every other OR/ISR reply is built on a
+(> 2 ticks), so with a request every 2 ticks every other OR/FIS reply is built on a
 chunk that has been replaced by the time it arrives: about half of their replies
 are not adopted even on strong Wi-Fi (`wasted_inference_pct`).
 
@@ -34,9 +34,9 @@ same time. Result in `runs/final/isr-sim-validation/phase_b_validation.json`:
 | OR adopted replies / within 160 ms / later than 1 s | 2983 / 1532 / 351 | 3059 / 1568 / 268 |
 | OR adopted p50 / p95 | 157.4 ms / 7.4 s | 157.2 ms / 3.1 s |
 | OR busy rejections | 2192 | 2680 |
-| ISR adopted (all within 160 ms) | 1494 | 1665 |
-| ISR adopted p50 / p95 | 49.8 / 155.2 ms | 51.2 / 153.1 ms |
-| ISR expired cancellations / busy | 4959 / 997 | 4703 / 1098 |
+| FIS adopted (all within 160 ms) | 1494 | 1665 |
+| FIS adopted p50 / p95 | 49.8 / 155.2 ms | 51.2 / 153.1 ms |
+| FIS expired cancellations / busy | 4959 / 997 | 4703 / 1098 |
 
 On strong Wi-Fi the simulator is ~2 ms faster (p50 39.9 vs 41-42 ms live): per-packet
 processing in the live Python endpoints is not modelled. The simulator underestimates

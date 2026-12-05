@@ -1,4 +1,4 @@
-"""Live QUIC probe: OR (one shared stream) and ISR (stream per request, freshness-first
+"""Live QUIC probe: OR (one shared stream) and FIS (stream per request, freshness-first
 cancellation) over the real network, against a server with one inference slot.
 
 There is no policy here. The server holds each accepted request for a fixed
@@ -26,7 +26,7 @@ from aioquic.quic.events import (ConnectionTerminated, ProtocolNegotiated, StopS
 
 from wireless_rtc.isr.logic import ClientBook, ServerBook, STALE_AT_SERVER, SUPERSEDED, REASONS
 
-ALPN = {"or": "wrtc-or", "isr_a": "wrtc-isr-a", "isr": "wrtc-isr"}
+ALPN = {"or": "wrtc-or", "is": "wrtc-is", "fis": "wrtc-fis"}
 MODE_OF_ALPN = {v: k for k, v in ALPN.items()}
 BODY = struct.Struct("!IIIBQ")          # session, request_id, tick, kind, send_ns
 KIND_REQUEST, KIND_REPLY, KIND_BUSY = 1, 2, 3
@@ -435,7 +435,7 @@ async def _run_mode(host, port, mode, session, duration_s, tick_parity, log, qlo
     return book
 
 
-async def run_probe(host, port, out_dir, duration_s, modes=("or", "isr"), session=None, qlog=True, horizon=8):
+async def run_probe(host, port, out_dir, duration_s, modes=("or", "fis"), session=None, qlog=True, horizon=8):
     """Run one connection per mode concurrently; mode i sends on ticks with parity i % 2,
     so the modes' requests interleave 20 ms apart. Writes quic_client.csv (event log)
     and quic_requests.csv (final state of every request)."""
@@ -470,7 +470,7 @@ async def run_probe(host, port, out_dir, duration_s, modes=("or", "isr"), sessio
 def check_quic(host, port, timeout=5.0):
     """Handshake once with the probe server; returns the handshake time in ms."""
     async def once():
-        config = QuicConfiguration(is_client=True, alpn_protocols=[ALPN["isr"]], verify_mode=ssl.CERT_NONE,
+        config = QuicConfiguration(is_client=True, alpn_protocols=[ALPN["fis"]], verify_mode=ssl.CERT_NONE,
                                    server_name="wireless-rtc-probe")
         start = time.perf_counter()
         async with connect(host, port, configuration=config, wait_connected=True):

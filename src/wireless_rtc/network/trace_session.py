@@ -3,7 +3,7 @@
 Phase A (default 15 min): packet trace, all flows (5 ms probes both ways and
   5.6 KB / 1.2 KB request/reply bursts every 40 ms). This is the trace that
   drives the simulator.
-Phase B (default 5 min): 5 ms probes both ways + live QUIC OR and ISR probes,
+Phase B (default 5 min): 5 ms probes both ways + live QUIC OR and FIS probes,
   to check the simulator against what QUIC really did on the same link.
 
 Also recorded: Wi-Fi telemetry every 500 ms, TCP/CPU/AC counters every 5 s,
@@ -100,7 +100,7 @@ def run_trace_session(server, output, *, udp_port=47000, quic_port=4433, ssh_tar
                     wifi=dict(enabled=wifi, interface=wifi_interface, interval_ms=wifi_interval_ms),
                     note=("UDP packet trace with per-packet send/receive times on both sides "
                           "(laptop clock perf_counter-anchored, server NTP). Phase B adds live QUIC "
-                          "OR and ISR probes (5.6 KB requests every 40 ms, 10 ms server hold, "
+                          "OR and FIS probes (5.6 KB requests every 40 ms, 10 ms server hold, "
                           "1.2 KB replies)."),
                     started_wall_time_ns=time.time_ns(), sessions={}, **(run_metadata or {}))
     save = lambda: (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -132,7 +132,7 @@ def run_trace_session(server, output, *, udp_port=47000, quic_port=4433, ssh_tar
                 save()
             if "b" in phases:
                 warm_up(server, udp_port, output / "warmup" / "phase_b")
-                print(f"Phase B: 5 ms probes + live QUIC OR and ISR, {b_duration_s:.0f} s", flush=True)
+                print(f"Phase B: 5 ms probes + live QUIC OR and FIS, {b_duration_s:.0f} s", flush=True)
                 manifest["phase_b_start_wall_time_ns"] = time.time_ns()
                 save()
                 from wireless_rtc.isr.live_quic import run_precise, run_probe, summarize_requests
@@ -151,7 +151,7 @@ def run_trace_session(server, output, *, udp_port=47000, quic_port=4433, ssh_tar
                 manifest["phase_b_quic_start_wall_time_ns"] = time.time_ns()
                 try:
                     qsid, books = run_precise(run_probe(server, quic_port, output / "phase_b", b_duration_s,
-                                                        modes=("or", "isr")))
+                                                        modes=("or", "fis")))
                     manifest["sessions"]["phase_b_quic"] = f"{qsid:08x}"
                     manifest["quic_client_summary"] = summarize_requests(books)
                 finally:

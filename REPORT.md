@@ -1,6 +1,15 @@
-# 录制真实 Wi‑Fi，并用它模拟 B0 / OR / ISR
+# 录制真实 Wi‑Fi，并用它模拟 SEQ / OR / IS / FIS
 
 分支 `isr-freshness-first`。方法定义见 `docs/isr_design.md`。
+
+| 方法 | 全称 | 做法 |
+|---|---|---|
+| SEQ | Sequential | 每 s_min 步最多一个请求在途，等回复到了才发下一个（固定 s_min 单请求基线） |
+| OR | Overlap Requests | 每 s_min 步发一个、不等回复；所有请求共用一条有序 stream |
+| IS | Independent Streams | 同 OR，但每个请求一条独立 stream；旧请求照常重传、照常推理（消融） |
+| FIS | Freshness-first Independent Streams | 同 IS，再加上新的优先：过期或被取代的请求和回复直接取消，服务器跳过旧观测 |
+
+每一步只比前一个多一处改动：SEQ → OR（重叠发送）→ IS（独立 stream）→ FIS（丢弃旧数据）。之前的文档和录制数据中，FIS 曾叫 ISR，IS 曾叫 ISR-A，SEQ 曾叫 B0。
 
 ---
 
@@ -18,7 +27,7 @@
 | 阶段 | 时长 | 内容 | 用途 |
 |---|---|---|---|
 | A | 15 min | 双向 5 ms 小包，加上请求大小（5.6 KB）和回复大小（1.2 KB）的包，每 40 ms 一次 | 模拟器使用的网络 trace |
-| B | 5 min | 双向 5 ms 小包，同时跑**真实的** QUIC OR 和 ISR | 检验模拟器准不准 |
+| B | 5 min | 双向 5 ms 小包，同时跑**真实的** QUIC OR 和 FIS | 检验模拟器准不准 |
 
 已录的三份数据（`runs/final/packet-trace/`）：
 
@@ -70,9 +79,9 @@ $env:PYTHONPATH="src"; python -m wireless_rtc packet-trace --setting walking --t
 
 **B 段的 QUIC 对照**（`isr/live_quic.py`）
 
-- OR 和 ISR 各开一条 QUIC 连接，各自每 40 ms 发一个 5664 B 的请求，两者错开 20 ms。
+- OR 和 FIS 各开一条 QUIC 连接，各自每 40 ms 发一个 5664 B 的请求，两者错开 20 ms。
 - 服务器每条连接只有一个推理槽：接受的请求保持 10 ms 后回 1230 B，忙时回 64 B 的拒绝消息，不排队。
-- OR 所有请求共用一条 stream；ISR 每个请求一条 stream，并按 `isr/logic.py` 的规则取消过期请求。
+- OR 所有请求共用一条 stream；FIS 每个请求一条 stream，并按 `isr/logic.py` 的规则取消过期请求。
 - qlog 边记录边写入 gzip（`.sqlog.gz`）。
 
 **录制中发现、已经修好的问题**
@@ -83,7 +92,7 @@ $env:PYTHONPATH="src"; python -m wireless_rtc packet-trace --setting walking --t
 | aioquic 自带的 qlog 记录全部存在内存里，越积越多，Python 回收内存时整个进程停住 86–290 ms | 改为边记录边写盘；B 段的 5 ms 小包放到单独进程 |
 | 拍完快照后约 30 s 几乎没有流量，Wi‑Fi 网卡在之后约 7 s 内一批一批地送包 | 每段开始前先发 10 s 小包预热，预热数据不参与分析 |
 | 服务器日志每 2000 行才写一次盘，取日志时最后一段还在内存里，被当成丢包 | 改成每秒写一次盘 |
-| ISR“上传 40 ms 未确认就取消”在 30 ms RTT 的路径上会误取消正常请求 | 期限改为 QUIC 的 PTO（smoothed RTT + 4 × RTT var + max_ack_delay），最少 40 ms |
+| FIS“上传 40 ms 未确认就取消”在 30 ms RTT 的路径上会误取消正常请求 | 期限改为 QUIC 的 PTO（smoothed RTT + 4 × RTT var + max_ack_delay），最少 40 ms |
 
 **输出**（`runs/final/packet-trace/<setting>/<split>/<tag>-<UTC>/`）
 
@@ -113,7 +122,7 @@ Kinetix 策略（真实推理） ─ 单槽推理服务器 ─ QUIC 服务端 �
 - **机器人和策略**：真实的 Kinetix 物理仿真和 checkpoint，不做简化。
 - **时间**：逻辑时间，不真的等待，所以运行快、结果可完全复现。
 
-**OR 用单条 QUIC stream 实现，而不是 TCP。** 原系统的 OR 跑在 TCP 上。模拟中让 OR 和 ISR 共用同一个传输栈（QUIC）、同一段网络，两者只差一处：OR 所有请求共用一条有序 stream，ISR 每个请求一条独立 stream、过期即丢。这样 ISR 的改善可以完全归因于这一处设计。
+**OR 用单条 QUIC stream 实现，而不是 TCP。** 原系统的 OR 跑在 TCP 上。模拟中让 OR 和 FIS 共用同一个传输栈（QUIC）、同一段网络，两者只差一处：OR 所有请求共用一条有序 stream，FIS 每个请求一条独立 stream、过期即丢。这样 FIS 的改善可以完全归因于这一处设计。
 
 单条 QUIC stream 与 TCP 语义相同：可靠、按序交付，一个包丢失时，后面的数据都要等它重传（队头阻塞）。两项证据：
 
@@ -123,8 +132,8 @@ Kinetix 策略（真实推理） ─ 单槽推理服务器 ─ QUIC 服务端 �
 **每个 tick（20 ms）做四件事**
 
 1. 把网络推进到这个 tick，期间到达的回复按规则处理。
-2. ISR 取消已经过期的请求。
-3. 按方法决定是否发请求（每 4 个 tick 一次；B0 还要求没有在途请求）。
+2. FIS 取消已经过期的请求。
+3. 按方法决定是否发请求（每 4 个 tick 一次；SEQ 还要求没有在途请求）。
 4. 执行一步动作。如果动作块已经用完，就执行零动作（stall）。
 
 **可信度。** 把 B 段的 trace 放进模拟器，用跟真实 QUIC 完全相同的设置重跑，结果对比（走廊）：
@@ -133,8 +142,8 @@ Kinetix 策略（真实推理） ─ 单槽推理服务器 ─ QUIC 服务端 �
 |---|---|---|
 | OR 回复延迟 p50 / p95 | 157.4 ms / 7.4 s | 157.2 ms / 3.1 s |
 | OR 160 ms 内到达的回复 | 1532 | 1568 |
-| ISR 回复延迟 p50 / p95 | 49.8 / 155.2 ms | 51.2 / 153.1 ms |
-| ISR 被采用的回复 | 1494 | 1665 |
+| FIS 回复延迟 p50 / p95 | 49.8 / 155.2 ms | 51.2 / 153.1 ms |
+| FIS 被采用的回复 | 1494 | 1665 |
 
 宿舍场景下，模拟的回复延迟比真实快约 2 ms（没有模拟每个包的软件处理开销）。OR 最慢的那部分回复，模拟偏乐观。完整对比见 `runs/final/isr-sim-validation/phase_b_validation.json`。
 
@@ -169,9 +178,9 @@ Kinetix 策略（真实推理） ─ 单槽推理服务器 ─ QUIC 服务端 �
 
 **客户端和服务器规则**（`sim_endpoints.py` 204 行，`logic.py` 196 行）
 
-| | B0 / OR | ISR-A | ISR |
+| | SEQ / OR | IS | FIS |
 |---|---|---|---|
-| stream | 所有请求共用一条 | 每个请求一条（请求和回复都带 FIN） | 同 ISR-A |
+| stream | 所有请求共用一条 | 每个请求一条（请求和回复都带 FIN） | 同 IS |
 | 采用新回复时，更旧的在途请求 | 保留 | 保留 | `RESET_STREAM` + `STOP_SENDING` |
 | 发新请求时，上传未被确认超过 PTO 的旧请求 | 保留 | 保留 | 取消 |
 | 观测 tick + 8 ≤ 当前 tick 的请求 | 保留 | 保留 | 取消 |
@@ -184,7 +193,7 @@ Kinetix 策略（真实推理） ─ 单槽推理服务器 ─ QUIC 服务端 �
 **控制循环**（`sim_run.py`，401 行）
 
 - H = 8，所有方法 s_min = 4（RTC 原文默认值）。
-- B0（固定 s_min 单请求基线）同时只有一个请求在途；如果 32 个 tick 还没有回复，就当作丢失。OR、ISR-A、ISR 每 4 个 tick 发一次，不等回复。
+- SEQ（固定 s_min 单请求基线）同时只有一个请求在途；如果 32 个 tick 还没有回复，就当作丢失。OR、IS、FIS 每 4 个 tick 发一次，不等回复。
 - 引导前缀：
   - previous = 当前块剩余动作，不足部分用零补齐；
   - d = min(预测步数, 剩余步数)；
@@ -225,7 +234,7 @@ Kinetix 策略（真实推理） ─ 单槽推理服务器 ─ QUIC 服务端 �
 
 - 条件：`strong`（宿舍 A 段）、`walking`（走廊 A 段），各 900 s。
 - 任务：Kinetix 全部 12 个关卡：grasp_easy、catapult、cartpole_thrust、hard_lunar_lander、mjc_half_cheetah、mjc_swimmer、mjc_walker、h17_unicycle、chain_lander、catcher_v3、trampoline、car_launch。每个关卡使用官方 epoch-24 checkpoint。
-- 方法：B0、OR、ISR_A、ISR（s_min = 4），以及各自固定 d = 4 的版本。
+- 方法：SEQ、OR、IS、FIS（s_min = 4），以及各自固定 d = 4 的版本。
 - 规模：2 个条件 × 12 个任务 × 8 种方法 × 178 个 trial = 34,176 个 episode。
 
 **人为丢包**（`configs/isr_sim_loss.json`，后续再跑）

@@ -38,22 +38,22 @@ def toy_episode(link, mode, max_steps=150, **kw):
 class RunEpisodeTest(unittest.TestCase):
     def test_clean_link_never_stalls(self):
         from wireless_rtc.isr.sim_quic import PerfectLink
-        for mode in ("b0", "or", "isr_a", "isr"):
+        for mode in ("seq", "or", "is", "fis"):
             r = toy_episode(PerfectLink(12.5), mode)
             self.assertEqual(r["steps"], 150, mode)
             self.assertEqual(r["stall_ticks"], 0, mode)
             self.assertGreater(r["switches"], 30, mode)
             self.assertEqual(r["server_busy"], 0, mode)
 
-    def test_b0_keeps_one_request_in_flight(self):
+    def test_seq_keeps_one_request_in_flight(self):
         from wireless_rtc.isr.sim_quic import PerfectLink
-        r_b0 = toy_episode(PerfectLink(45.0), "b0")
+        r_seq = toy_episode(PerfectLink(45.0), "seq")
         r_or = toy_episode(PerfectLink(45.0), "or")
-        self.assertLess(r_b0["requests"], r_or["requests"])   # 100 ms round trip > 80 ms interval (s_min 4)
+        self.assertLess(r_seq["requests"], r_or["requests"])   # 100 ms round trip > 80 ms interval (s_min 4)
 
     def test_reply_age_splits_into_its_parts(self):
         from wireless_rtc.isr.sim_quic import PerfectLink
-        r = toy_episode(PerfectLink(12.5), "isr")
+        r = toy_episode(PerfectLink(12.5), "fis")
         adopted = [x for x in r["replies"] if x["outcome"] == "adopted"]
         self.assertGreater(len(adopted), 10)
         for x in adopted:
@@ -99,18 +99,18 @@ class RunEpisodeTest(unittest.TestCase):
         r = toy_episode(RandomLossLink(PerfectLink(12.5), 0.05, 1), "or", max_steps=300)
         self.assertGreater(r["dropped_up"] + r["dropped_down"], 0)
 
-    def test_outages_stall_and_isr_cancels(self):
-        results = {m: toy_episode(OutageLink(), m, max_steps=300) for m in ("or", "isr")}
+    def test_outages_stall_and_fis_cancels(self):
+        results = {m: toy_episode(OutageLink(), m, max_steps=300) for m in ("or", "fis")}
         for mode, r in results.items():
             self.assertGreater(r["stall_ticks"], 0, mode)
-        isr_cancelled = sum(n for k, n in results["isr"]["request_states"].items() if k.startswith("cancelled"))
+        fis_cancelled = sum(n for k, n in results["fis"]["request_states"].items() if k.startswith("cancelled"))
         or_cancelled = sum(n for k, n in results["or"]["request_states"].items() if k.startswith("cancelled"))
-        self.assertGreater(isr_cancelled, 0)
+        self.assertGreater(fis_cancelled, 0)
         self.assertEqual(or_cancelled, 0)
 
     def test_fixed_prediction(self):
         from wireless_rtc.isr.sim_quic import PerfectLink
-        r = toy_episode(PerfectLink(12.5), "isr", predictor_spec=dict(fixed_steps=3))
+        r = toy_episode(PerfectLink(12.5), "fis", predictor_spec=dict(fixed_steps=3))
         self.assertTrue(all(e <= 0 for e in r["d_errors"]))   # replies arrive within 2 ticks < 3
 
 

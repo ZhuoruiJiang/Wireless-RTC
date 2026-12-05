@@ -1,4 +1,4 @@
-"""Transport-independent request bookkeeping for OR, ISR-A and ISR.
+"""Transport-independent request bookkeeping for SEQ, OR, IS and FIS.
 
 The same rules drive the live QUIC probe and the simulator, so both make the
 same cancellation decisions. Nothing here touches sockets or clocks: callers pass
@@ -7,12 +7,13 @@ cancellations the transport must carry out.
 
 Modes (docs/isr_design.md, section 6):
   "or"     one shared stream, stale data is retransmitted
-  "isr_a"  a stream per request, stale data is retransmitted (ablation)
-  "isr"    a stream per request, superseded/expired requests are cancelled
+  "is"     a stream per request (Independent Streams), stale data is retransmitted (ablation)
+  "fis"    a stream per request, superseded/expired requests are cancelled
+           (Freshness-first Independent Streams)
 """
 from dataclasses import dataclass, field
 
-MODES = ("b0", "or", "isr_a", "isr")   # b0: one request in flight, shared stream (scheduling in the caller)
+MODES = ("seq", "or", "is", "fis")   # seq: one request in flight, shared stream (scheduling in the caller)
 
 # QUIC application error codes used for RESET_STREAM / STOP_SENDING
 SUPERSEDED, EXPIRED, STALE_AT_SERVER, UPLOAD_STUCK = 0x1, 0x2, 0x3, 0x4
@@ -55,7 +56,7 @@ class ClientBook:
 
     @property
     def cancels(self):
-        return self.mode == "isr"
+        return self.mode == "fis"
 
     def live(self):
         return [r for r in self.requests.values() if r.state == "live"]
@@ -137,8 +138,8 @@ class ServerBook:
     sending: dict = field(default_factory=dict)   # request_id -> tick of replies in transit
 
     def arrived(self, tick):
-        """Returns "accept", "busy" or "stale" (rule 4.1, ISR only)."""
-        if self.mode == "isr" and tick <= self.newest_tick:
+        """Returns "accept", "busy" or "stale" (rule 4.1, FIS only)."""
+        if self.mode == "fis" and tick <= self.newest_tick:
             return "stale"
         if self.busy:
             return "busy"
@@ -148,10 +149,10 @@ class ServerBook:
 
     def finished(self, request_id, tick):
         """Inference done, reply about to be sent. Returns request ids whose replies
-        must be reset (rule 4.2, ISR only)."""
+        must be reset (rule 4.2, FIS only)."""
         self.busy = False
         out = []
-        if self.mode == "isr":
+        if self.mode == "fis":
             out = [rid for rid, t in self.sending.items() if t < tick]
             for rid in out:
                 del self.sending[rid]
