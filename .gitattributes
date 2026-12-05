@@ -15,3 +15,5 @@
 **/requests.csv filter=lfs diff=lfs merge=lfs -text
 **/trace.csv filter=lfs diff=lfs merge=lfs -text
 data/**/*.csv filter=lfs diff=lfs merge=lfs -text
+**/sizes.csv filter=lfs diff=lfs merge=lfs -text
+**/stream.csv filter=lfs diff=lfs merge=lfs -text

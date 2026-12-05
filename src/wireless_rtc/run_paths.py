@@ -10,7 +10,7 @@ def add_output_arguments(parser):
     output.add_argument("--tag",help="Run label; creates TAG-UTC_DATETIME under --output-root")
     parser.add_argument("--output-root",default="runs",help="Parent for timestamped runs (default: runs)")
     parser.add_argument("--experiment", help="Group new runs by experiment/command/setting/split")
-    parser.add_argument("--setting", choices=["strong", "weak", "stationary", "walking"], help="Measured Wi-Fi setting (strong/weak are stationary locations)")
+    parser.add_argument("--setting", choices=["strong", "weak", "stationary", "walking", "cellular"], help="Measured network setting (strong/weak are stationary Wi-Fi locations)")
     parser.add_argument("--split", choices=["development", "train", "validation", "test"],
                         help="Purpose of this session; keep test runs separate")
 

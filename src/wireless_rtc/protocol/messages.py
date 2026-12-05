@@ -1,4 +1,6 @@
+import base64
 import json
+import os
 
 MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 
@@ -23,3 +25,11 @@ def receive_message(stream):
     if not isinstance(value, dict):
         raise ValueError("Expected JSON object")
     return value
+
+
+def incompressible_text(length):
+    """Random base64 text: JSON-safe, so `length` characters are exactly `length` bytes on the
+    wire, and nothing along the path (e.g. SSH compression) can shrink it."""
+    if length <= 0:
+        return ""
+    return base64.b64encode(os.urandom(length * 3 // 4 + 3)).decode("ascii")[:length]

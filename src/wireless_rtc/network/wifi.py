@@ -14,14 +14,24 @@ WIFI_FIELDS = ["wifi_status", "wifi_error", "wifi_sample_start_ns", "wifi_sample
                "wifi_rssi_dbm", "wifi_rx_mbps", "wifi_tx_mbps", "wifi_noise_dbm", "wifi_snr_db"]
 
 
+# Simplified-Chinese netsh labels (whitespace removed) -> English labels.
+LOCALIZED_KEYS = {"名称": "Name", "状态": "State", "波段": "Band", "通道": "Channel",
+                  "无线电类型": "Radio type", "信号": "Signal", "接收速率(Mbps)": "Receive rate (Mbps)",
+                  "传输速率(Mbps)": "Transmit rate (Mbps)"}
+LOCALIZED_STATES = {"已连接": "connected", "已断开连接": "disconnected", "断开连接": "disconnected"}
+
+
 def parse_interfaces(text, interface=None):
-    """Parse English netsh output; report unsupported/localized output explicitly."""
+    """Parse English (or Simplified-Chinese) netsh output; report other localized output explicitly."""
     adapters, current = [], None
     for line in text.splitlines():
         match = re.match(r"^\s*([^:]+?)\s*:\s*(.*?)\s*$", line)
         if not match:
             continue
         key, value = match.groups()
+        key = LOCALIZED_KEYS.get(re.sub(r"\s+", "", key), key)
+        if key == "State":
+            value = LOCALIZED_STATES.get(value, value)
         if key == "Name":
             current = {}
             adapters.append(current)
@@ -55,6 +65,17 @@ def parse_interfaces(text, interface=None):
     return result
 
 
+def decode_console(data):
+    """netsh writes UTF-8 or the ANSI/OEM code page depending on the console; accept both."""
+    if isinstance(data, str):
+        return data
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        import locale
+        return data.decode(locale.getpreferredencoding(False), errors="replace")
+
+
 class WifiSampler:
     """Persist each poll and expose only a sample completed before snapshot()."""
 
@@ -71,12 +92,12 @@ class WifiSampler:
     def _poll(self):
         row = dict(wifi_sample_start_ns=time.time_ns())
         try:
-            result = subprocess.run(["netsh", "wlan", "show", "interfaces"], capture_output=True,
-                                    text=True, errors="replace", timeout=5,
+            result = subprocess.run(["netsh", "wlan", "show", "interfaces"], capture_output=True, timeout=5,
                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            stdout, stderr = decode_console(result.stdout), decode_console(result.stderr)
             if result.returncode:
-                raise ValueError(result.stdout.strip() or result.stderr.strip() or f"netsh exit {result.returncode}")
-            row.update(parse_interfaces(result.stdout, self.interface))
+                raise ValueError(stdout.strip() or stderr.strip() or f"netsh exit {result.returncode}")
+            row.update(parse_interfaces(stdout, self.interface))
         except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
             row.update(wifi_status="error", wifi_error=str(exc))
         row.update(wifi_sample_end_ns=time.time_ns(), wifi_available_monotonic_ns=time.monotonic_ns())

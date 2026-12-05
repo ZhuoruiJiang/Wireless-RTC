@@ -84,6 +84,26 @@ def main(argv=None):
     characterize.add_argument("--wifi-interface")
     characterize.add_argument("--wifi-interval-ms", type=float, default=1000)
     characterize.add_argument("--notes", default="", help="Location or walking route and approximate lap time")
+    sweep = commands.add_parser("payload-sweep", help="One session: interleaved payload sizes, then a 20 ms stream over two connections")
+    add_output_arguments(sweep)
+    sweep.set_defaults(experiment="final", split="test")
+    sweep.add_argument("--host", default="127.0.0.1")
+    sweep.add_argument("--port", type=int, default=8765, help="Local port of the first SSH tunnel (sizes phase and stream)")
+    sweep.add_argument("--stream-ports", type=int, nargs="+", help="Local ports of independent SSH tunnels for the stream (default: PORT PORT+1)")
+    sweep.add_argument("--plan", default="configs/payload_sweep.json")
+    sweep.add_argument("--phases", nargs="+", choices=["sizes", "cadence", "stream"], default=["sizes", "cadence", "stream"])
+    sweep.add_argument("--sizes-duration-s", type=float, default=360)
+    sweep.add_argument("--cadence-duration-s", type=float, default=120)
+    sweep.add_argument("--stream-duration-s", type=float, default=360)
+    sweep.add_argument("--timeout", type=float, default=10)
+    sweep.add_argument("--ssh-host", help="SSH server host name, used only for route records and ICMP targets")
+    sweep.add_argument("--no-ping", action="store_true", help="Do not send ICMP echoes")
+    sweep.add_argument("--ping-interval-ms", type=float, default=100)
+    sweep.add_argument("--no-snapshots", action="store_true", help="Skip environment snapshots and WLAN event export")
+    sweep.add_argument("--no-wifi", action="store_true")
+    sweep.add_argument("--wifi-interface")
+    sweep.add_argument("--wifi-interval-ms", type=float, default=500)
+    sweep.add_argument("--notes", default="", help="Location, route, link (Wi-Fi/cellular), anything unusual")
     network_summary = commands.add_parser("network-summary", help="Export Table 1 CSV and LaTeX from comparable completed runs")
     network_summary.add_argument("--config", default="configs/network_summary.json", help="Explicit input run selection")
     network_summary.add_argument("--experiment", default="midterm")
@@ -175,6 +195,22 @@ def main(argv=None):
             export_table(root, destination, args.split or config.get("split", "test"),
                          args.workload or config.get("workload", "policy"), args.settings, args.config)
         except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+    elif args.command == "payload-sweep":
+        from wireless_rtc.network.payload_sweep import run_payload_sweep
+        if args.setting is None:
+            parser.error("payload-sweep requires --setting (strong, weak, walking, cellular, ...)")
+        try:
+            plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+            print(f"Run output: {Path(args.output).resolve()}", flush=True)
+            run_payload_sweep(args.host, args.port, args.output, plan, phases=args.phases,
+                stream_ports=args.stream_ports, sizes_duration_s=args.sizes_duration_s,
+                cadence_duration_s=args.cadence_duration_s, stream_duration_s=args.stream_duration_s,
+                timeout=args.timeout, ssh_host=args.ssh_host, ping=not args.no_ping,
+                ping_interval_ms=args.ping_interval_ms, snapshots=not args.no_snapshots, wifi=not args.no_wifi,
+                wifi_interface=args.wifi_interface, wifi_interval_ms=args.wifi_interval_ms, notes=args.notes,
+                run_metadata=dict(setting=args.setting, split=args.split, **metadata(vars(args))))
+        except (ValueError, OSError, EOFError) as exc:
             parser.error(str(exc))
     elif args.command == "network-characterize":
         from wireless_rtc.network.characterization import run_characterization
