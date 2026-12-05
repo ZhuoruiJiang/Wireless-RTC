@@ -1,0 +1,26 @@
+Output: runs\trace-replay\hard_lunar_lander-outage-20261205-000512-392310Z
+Output: runs\trace-replay\hard_lunar_lander-outage-20261205-000512-392310Z
+[    116s] hard_lunar_lander weak outage B0_fixed_s4: solve 87/100, fallback 3.71%
+[    238s] hard_lunar_lander weak outage B1_fixed_s2: solve 90/100, fallback 3.89%
+[    433s] hard_lunar_lander weak outage B1_fixed_s1: solve 92/100, fallback 3.58%
+[   6001s] hard_lunar_lander weak outage A1_buffer: solve 88/100, fallback 3.52%
+[   6105s] hard_lunar_lander weak outage A2_buffer_rescue: solve 90/100, fallback 3.55%
+[   6233s] hard_lunar_lander weak outage A2_fixed4_rescue: solve 88/100, fallback 3.76%
+[   6358s] hard_lunar_lander strong outage B0_fixed_s4: solve 97/100, fallback 0.00%
+[   6578s] hard_lunar_lander strong outage B1_fixed_s2: solve 98/100, fallback 0.00%
+[   6883s] hard_lunar_lander strong outage B1_fixed_s1: solve 99/100, fallback 0.00%
+[   7042s] hard_lunar_lander strong outage A1_buffer: solve 97/100, fallback 0.00%
+[   7173s] hard_lunar_lander strong outage A2_buffer_rescue: solve 97/100, fallback 0.00%
+[   7298s] hard_lunar_lander strong outage A2_fixed4_rescue: solve 97/100, fallback 0.00%
+{"trace": "strong", "mapping": "outage", "scheduler": "A1_buffer", "tasks": 1, "mean_solve_rate": 0.97, "mean_fallback_pct": 0.0, "mean_requests_per_s": 12.909270216962524, "mean_mismatched_switch_pct": 0.0, "mean_jump_p95": 1.158376017866708}
+{"trace": "strong", "mapping": "outage", "scheduler": "A2_buffer_rescue", "tasks": 1, "mean_solve_rate": 0.97, "mean_fallback_pct": 0.0, "mean_requests_per_s": 12.909270216962524, "mean_mismatched_switch_pct": 0.0, "mean_jump_p95": 1.158376017866708}
+{"trace": "strong", "mapping": "outage", "scheduler": "A2_fixed4_rescue", "tasks": 1, "mean_solve_rate": 0.97, "mean_fallback_pct": 0.0, "mean_requests_per_s": 12.909270216962524, "mean_mismatched_switch_pct": 0.0, "mean_jump_p95": 1.158376017866708}
+{"trace": "strong", "mapping": "outage", "scheduler": "B0_fixed_s4", "tasks": 1, "mean_solve_rate": 0.97, "mean_fallback_pct": 0.0, "mean_requests_per_s": 12.909270216962524, "mean_mismatched_switch_pct": 0.0, "mean_jump_p95": 1.158376017866708}
+{"trace": "strong", "mapping": "outage", "scheduler": "B1_fixed_s1", "tasks": 1, "mean_solve_rate": 0.99, "mean_fallback_pct": 0.0, "mean_requests_per_s": 49.96942519364044, "mean_mismatched_switch_pct": 0.041640641265875494, "mean_jump_p95": 1.0524679969213657}
+{"trace": "strong", "mapping": "outage", "scheduler": "B1_fixed_s2", "tasks": 1, "mean_solve_rate": 0.98, "mean_fallback_pct": 0.0, "mean_requests_per_s": 25.231668009669622, "mean_mismatched_switch_pct": 0.08136696501220504, "mean_jump_p95": 1.072565911742993}
+{"trace": "weak", "mapping": "outage", "scheduler": "A1_buffer", "tasks": 1, "mean_solve_rate": 0.88, "mean_fallback_pct": 3.515475735575086, "mean_requests_per_s": 12.791364157432174, "mean_mismatched_switch_pct": 7.751937984496124, "mean_jump_p95": 1.158376017866708}
+{"trace": "weak", "mapping": "outage", "scheduler": "A2_buffer_rescue", "tasks": 1, "mean_solve_rate": 0.9, "mean_fallback_pct": 3.553687428353076, "mean_requests_per_s": 13.354986625907527, "mean_mismatched_switch_pct": 6.733746130030959, "mean_jump_p95": 1.1468898850464244}
+{"trace": "weak", "mapping": "outage", "scheduler": "A2_fixed4_rescue", "tasks": 1, "mean_solve_rate": 0.88, "mean_fallback_pct": 3.7566742944317313, "mean_requests_per_s": 12.786041189931352, "mean_mismatched_switch_pct": 7.016129032258065, "mean_jump_p95": 1.1576367896374635}
+{"trace": "weak", "mapping": "outage", "scheduler": "B0_fixed_s4", "tasks": 1, "mean_solve_rate": 0.87, "mean_fallback_pct": 3.7107516650808754, "mean_requests_per_s": 12.369172216936251, "mean_mismatched_switch_pct": 7.587859424920127, "mean_jump_p95": 1.159067228634309}
+{"trace": "weak", "mapping": "outage", "scheduler": "B1_fixed_s1", "tasks": 1, "mean_solve_rate": 0.92, "mean_fallback_pct": 3.5758071107478546, "mean_requests_per_s": 43.42051491622395, "mean_mismatched_switch_pct": 4.543257612373127, "mean_jump_p95": 1.0472405488451306}
+{"trace": "weak", "mapping": "outage", "scheduler": "B1_fixed_s2", "tasks": 1, "mean_solve_rate": 0.9, "mean_fallback_pct": 3.886162904808636, "mean_requests_per_s": 23.091265947006868, "mean_mismatched_switch_pct": 6.36523266022827, "mean_jump_p95": 1.0783801416110728}

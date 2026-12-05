@@ -1,0 +1,10 @@
+Output: runs\trace-replay\combo-hard_lunar_lander-indexed-20261205-030826-980050Z
+Output: runs\trace-replay\combo-hard_lunar_lander-indexed-20261205-030826-980050Z
+[    207s] hard_lunar_lander weak indexed A2_fixed1_rescue: solve 87/100, fallback 2.85%
+[    343s] hard_lunar_lander weak indexed A2_fixed2_rescue: solve 91/100, fallback 2.33%
+[    749s] hard_lunar_lander strong indexed A2_fixed1_rescue: solve 99/100, fallback 0.00%
+[    933s] hard_lunar_lander strong indexed A2_fixed2_rescue: solve 98/100, fallback 0.00%
+{"trace": "strong", "mapping": "indexed", "scheduler": "A2_fixed1_rescue", "tasks": 1, "mean_solve_rate": 0.99, "mean_fallback_pct": 0.0, "mean_requests_per_s": 49.310624493106246, "mean_mismatched_switch_pct": 1.1994949494949494, "mean_jump_p95": 1.0510172609774657}
+{"trace": "strong", "mapping": "indexed", "scheduler": "A2_fixed2_rescue", "tasks": 1, "mean_solve_rate": 0.98, "mean_fallback_pct": 0.0, "mean_requests_per_s": 25.231948366276725, "mean_mismatched_switch_pct": 1.30879345603272, "mean_jump_p95": 1.0685196685708742}
+{"trace": "weak", "mapping": "indexed", "scheduler": "A2_fixed1_rescue", "tasks": 1, "mean_solve_rate": 0.87, "mean_fallback_pct": 2.8456913827655312, "mean_requests_per_s": 35.38076152304609, "mean_mismatched_switch_pct": 20.873624541513838, "mean_jump_p95": 1.0912175933652817}
+{"trace": "weak", "mapping": "indexed", "scheduler": "A2_fixed2_rescue", "tasks": 1, "mean_solve_rate": 0.91, "mean_fallback_pct": 2.3293172690763053, "mean_requests_per_s": 24.427710843373493, "mean_mismatched_switch_pct": 21.542940320232898, "mean_jump_p95": 1.1069622463024194}

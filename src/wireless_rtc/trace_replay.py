@@ -37,8 +37,27 @@ INF = float("inf")
 MAPPINGS = ("indexed", "outage")
 
 
-def load_trace(run_dir):
-    """Return (start offsets in ms, response times in ms; inf for failures)."""
+def trace_file(spec):
+    if isinstance(spec, dict):
+        name = {"cadence20": "cadence.csv", "stream": "stream.csv"}[spec["source"]]
+        return Path(spec["run"]) / name
+    return Path(spec) / "trace.csv"
+
+
+def load_trace(spec):
+    """Return (start offsets in ms, response times in ms; inf for failures).
+
+    `spec` is a midterm probe run directory (trace.csv), or a dict
+    {"run": payload-sweep run, "source": "cadence20" | "stream"}:
+      cadence20: the 20 ms-period blocks of the cadence phase, i.e. a serial client that
+                 sends again as soon as the previous response returns; blocks are joined
+                 end to end (the other cadence periods are left out).
+      stream:    one request every 20 ms over two connections, never waiting (includes
+                 the queueing that this load causes on a weak link).
+    """
+    if isinstance(spec, dict):
+        return _load_sweep(Path(spec["run"]), spec["source"])
+    run_dir = spec
     starts, rtts = [], []
     with (Path(run_dir) / "trace.csv").open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
@@ -49,6 +68,37 @@ def load_trace(run_dir):
         raise ValueError(f"Empty trace: {run_dir}")
     t0 = starts[0]
     return [s - t0 for s in starts], rtts
+
+
+def _load_sweep(run, source):
+    starts, rtts = [], []
+    if source == "cadence20":
+        with (run / "cadence.csv").open(newline="", encoding="utf-8") as f:
+            rows = [r for r in csv.DictReader(f) if r["period_ms"] == "20"]
+        shift, last_block, block_start, previous_end = 0.0, None, 0.0, 0.0
+        for row in rows:
+            t = float(row["start_perf_ns"]) / 1e6
+            if row["block"] != last_block:  # join blocks end to end
+                last_block, block_start = row["block"], t
+                shift = previous_end - block_start + 20.0
+            rtt = float(row["actual_ms"]) if row["status"] == "ok" and row["actual_ms"] else INF
+            starts.append(t + shift)
+            rtts.append(rtt)
+            previous_end = t + shift + (rtt if rtt < INF else 0)
+    elif source == "stream":
+        with (run / "stream.csv").open(newline="", encoding="utf-8") as f:
+            rows = sorted((r for r in csv.DictReader(f) if not r["status"].startswith("skipped")),
+                          key=lambda r: int(r["seq"]))
+        for row in rows:
+            starts.append(float(row["send_perf_ns"]) / 1e6)
+            rtts.append(float(row["actual_ms"]) if row["status"] == "ok" and row["actual_ms"] else INF)
+    else:
+        raise ValueError(f"Unknown trace source {source}")
+    if not starts:
+        raise ValueError(f"Empty trace: {run} {source}")
+    order = sorted(range(len(starts)), key=starts.__getitem__)
+    t0 = starts[order[0]]
+    return [starts[i] - t0 for i in order], [rtts[i] for i in order]
 
 
 class TraceNetwork:
@@ -159,9 +209,34 @@ class Rescue:
         self.base.sent(tick)
 
 
+class Window:
+    """Pipelined: do not wait for the previous response. Each tick, send the newest
+    observation if fewer than `window` requests are outstanding. Responses are applied
+    whenever they are newer than the executing chunk. (Upper-bound study: no rate
+    control, and a response whose prefix was built on an older chunk is still applied
+    and counted as `stale_prefix`.)"""
+    pipelined = True
+
+    def __init__(self, window):
+        if type(window) is not int or window < 1:
+            raise ValueError("window must be a positive integer")
+        self.window = window
+
+    def reset(self, horizon, control_ms):
+        pass
+
+    def should_send(self, tick, runway, live, history):
+        return len(live) < self.window
+
+    def sent(self, tick):
+        pass
+
+
 def make_scheduler(spec):
     spec = dict(spec)
     kind = spec.pop("kind")
+    if kind == "window":
+        return Window(**spec)
     if kind == "fixed":
         return FixedInterval(**spec)
     if kind == "buffer":
@@ -182,7 +257,9 @@ def run_episode(policy, step, observation, state, initial_actions, network, sche
     chunk, origin = initial_actions, 0
     flights, history, jumps = [], [], []
     counts = dict(requests=0, switches=0, mismatched_switches=0, expired=0, inconsistent=0, lost=0,
-                  fallback_ticks=0)
+                  fallback_ticks=0, stale_prefix=0, longest_fallback=0, age_sum=0, age_max=0)
+    pipelined = getattr(scheduler, "pipelined", False)
+    streak = 0
     previous_action, previous_empty, previous_origin = None, True, None
     solved, tick = False, 0
     while tick < max_steps:
@@ -193,7 +270,17 @@ def run_episode(policy, step, observation, state, initial_actions, network, sche
             history.append(flight["rtt_ms"])
             predictor.update(flight["rtt_ms"])
             age = tick - flight["sent"]
-            if flight["base"] != origin:
+            if pipelined:
+                if flight["sent"] <= origin:
+                    counts["inconsistent"] += 1  # older than the chunk already executing
+                elif age >= horizon:
+                    counts["expired"] += 1
+                else:
+                    counts["stale_prefix"] += flight["base"] != origin
+                    chunk, origin = flight["actions"], flight["sent"]
+                    counts["switches"] += 1
+                    counts["mismatched_switches"] += age > flight["d"]
+            elif flight["base"] != origin:
                 counts["inconsistent"] += 1
             elif age >= horizon:
                 counts["expired"] += 1
@@ -207,8 +294,11 @@ def run_episode(policy, step, observation, state, initial_actions, network, sche
         # 2. Scheduling decision. Only requests built on the executing chunk count.
         offset = tick - origin
         runway = max(0, horizon - offset)
-        live = [f for f in flights if f["base"] == origin]
-        if len(live) < 2 and scheduler.should_send(tick, runway, live, history):
+        if pipelined:
+            live, cap = flights, scheduler.window
+        else:
+            live, cap = [f for f in flights if f["base"] == origin], 2
+        if len(live) < cap and scheduler.should_send(tick, runway, live, history):
             raw_d = delay_steps(predictor.predict(), control_ms)
             previous = chunk[offset:] + [zero] * (horizon - runway) if runway else [zero] * horizon
             d = min(raw_d, runway)
@@ -229,6 +319,11 @@ def run_episode(policy, step, observation, state, initial_actions, network, sche
         observation, state, success, done = step(state, action)
         solved = solved or success
         counts["fallback_ticks"] += int(empty)
+        streak = streak + 1 if empty else 0
+        counts["longest_fallback"] = max(counts["longest_fallback"], streak)
+        if not empty:  # age of the observation behind the executed action, in ticks
+            counts["age_sum"] += offset
+            counts["age_max"] = max(counts["age_max"], offset)
         previous_action, previous_empty, previous_origin = action, empty, origin
         tick += 1
         if done:
@@ -283,7 +378,8 @@ def summarize(rows, task_names):
             mismatched_switch_pct=100 * sum(r["mismatched_switches"] for r in items) / max(1, switches),
             expired=sum(r["expired"] for r in items), inconsistent=sum(r["inconsistent"] for r in items),
             lost=sum(r["lost"] for r in items),
-            jump_p95=jumps[min(len(jumps) - 1, int(0.95 * len(jumps)))] if jumps else None))
+            jump_p95=jumps[min(len(jumps) - 1, int(0.95 * len(jumps)))] if jumps else None,
+            **_tail_metrics(items)))
     overall = {}
     for row in per_task:
         overall.setdefault((row["trace"], row["mapping"], row["scheduler"]), []).append(row)
@@ -296,8 +392,28 @@ def summarize(rows, task_names):
                              mean_solve_rate=mean("solve_rate"), mean_fallback_pct=mean("fallback_pct"),
                              mean_requests_per_s=mean("requests_per_s"),
                              mean_mismatched_switch_pct=mean("mismatched_switch_pct"),
-                             mean_jump_p95=mean("jump_p95")))
+                             mean_jump_p95=mean("jump_p95"),
+                             **{f"mean_{k}": mean(k) for k in TAIL_KEYS if all(r.get(k) is not None for r in items)}))
     return per_task, combined
+
+
+TAIL_KEYS = ("episodes_with_fallback_pct", "longest_fallback_p95_ticks", "longest_fallback_max_ticks",
+             "mean_age_ticks", "stale_prefix_pct")
+
+
+def _tail_metrics(items):
+    """Worst-case view: how often and how long the robot runs without actions, and how
+    old the observation behind executed actions is. Missing for older runs."""
+    if any(r.get("longest_fallback") in (None, "") for r in items):
+        return {}
+    longest = sorted(int(r["longest_fallback"]) for r in items)
+    executed = sum(r["steps"] - r["fallback_ticks"] for r in items)
+    switches = sum(r["switches"] for r in items)
+    return dict(episodes_with_fallback_pct=100 * sum(r["fallback_ticks"] > 0 for r in items) / len(items),
+                longest_fallback_p95_ticks=longest[min(len(longest) - 1, int(0.95 * len(longest)))],
+                longest_fallback_max_ticks=longest[-1],
+                mean_age_ticks=sum(int(r["age_sum"]) for r in items) / max(1, executed),
+                stale_prefix_pct=100 * sum(int(r["stale_prefix"]) for r in items) / max(1, switches))
 
 
 def r_tick_s(items):
@@ -321,7 +437,7 @@ def read_rows(run_dir):
     rows = []
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            row = {k: (int(v) if k in INT_FIELDS else v) for k, v in row.items()}
+            row = {k: (int(v) if k in INT_FIELDS and v != "" else v) for k, v in row.items()}
             row["success"] = row["success"] == "True"
             row["trace_offset_ms"] = float(row["trace_offset_ms"])
             row["jumps"] = json.loads(row.pop("jumps_json", None) or "[]")
@@ -330,7 +446,8 @@ def read_rows(run_dir):
 
 
 INT_FIELDS = ("episode", "seed", "steps", "requests", "switches", "mismatched_switches", "expired",
-              "inconsistent", "lost", "fallback_ticks", "control_ms")
+              "inconsistent", "lost", "fallback_ticks", "control_ms", "stale_prefix", "longest_fallback",
+              "age_sum", "age_max")
 
 
 def run(config, config_path, output, resume=False):
@@ -338,10 +455,13 @@ def run(config, config_path, output, resume=False):
     from wireless_rtc.simulation.kinetix import KinetixPolicy
     base = (Path(config_path).parent / config.get("base_dir", ".")).resolve()
     output = Path(output)
-    traces = {name: base / path for name, path in config["traces"].items()}
-    loaded = {name: load_trace(path) for name, path in traces.items()}
-    trace_info = {name: dict(run=str(path), trace_sha256=_sha256(path / "trace.csv"),
-                             requests=len(loaded[name][0])) for name, path in traces.items()}
+    traces = {name: (dict(spec, run=str(base / spec["run"])) if isinstance(spec, dict) else base / spec)
+              for name, spec in config["traces"].items()}
+    loaded = {name: load_trace(spec) for name, spec in traces.items()}
+    trace_info = {name: dict(run=str(spec["run"] if isinstance(spec, dict) else spec),
+                             source=spec["source"] if isinstance(spec, dict) else "probe",
+                             trace_sha256=_sha256(trace_file(spec)), requests=len(loaded[name][0]))
+                  for name, spec in traces.items()}
     if resume:
         manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
         if manifest["config"] != config or manifest["traces"] != trace_info:
@@ -458,6 +578,7 @@ def main(argv=None):
     parser.add_argument("--episodes", type=int, help="Override the configured episode count")
     parser.add_argument("--tasks", nargs="+", help="Run only these configured tasks")
     parser.add_argument("--mappings", nargs="+", choices=MAPPINGS, help="Run only these delay mappings")
+    parser.add_argument("--traces", nargs="+", help="Run only these configured traces")
     parser.add_argument("--merge", nargs="+", metavar="RUN_DIR", help="Summarize completed runs together")
     parser.add_argument("--resume", metavar="RUN_DIR",
                         help="Continue an interrupted run in place (with the same --config); "
@@ -490,6 +611,10 @@ def main(argv=None):
         config["tasks"] = args.tasks
     if args.mappings:
         config["mappings"] = args.mappings
+    if args.traces:
+        if any(t not in config["traces"] for t in args.traces):
+            parser.error("--traces must name configured traces")
+        config["traces"] = {t: config["traces"][t] for t in args.traces}
     print(f"Output: {output}", flush=True)
     for row in run(config, args.config, output):
         print(json.dumps(row), flush=True)

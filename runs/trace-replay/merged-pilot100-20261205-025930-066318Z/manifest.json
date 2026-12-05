@@ -1,0 +1,12 @@
+{
+  "kind": "trace_replay_simulated_merge",
+  "label": "SIMULATED trace replay; not live Wi-Fi",
+  "runs": [
+    "runs\\trace-replay\\catcher_v3-indexed-20261205-000512-345961Z",
+    "runs\\trace-replay\\catcher_v3-outage-20261205-000512-370098Z",
+    "runs\\trace-replay\\hard_lunar_lander-indexed-20261205-000512-379268Z",
+    "runs\\trace-replay\\hard_lunar_lander-outage-20261205-000512-392310Z",
+    "runs\\trace-replay\\mjc_walker-indexed-20261205-000512-407310Z",
+    "runs\\trace-replay\\mjc_walker-outage-20261205-000512-422321Z"
+  ]
+}

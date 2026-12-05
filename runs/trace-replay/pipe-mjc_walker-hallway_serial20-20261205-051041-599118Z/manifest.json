@@ -1,0 +1,87 @@
+{
+  "kind": "trace_replay_simulated",
+  "label": "SIMULATED trace replay (logical time, local policy); not a live Wi-Fi rollout",
+  "config": {
+    "schema_version": 1,
+    "label": "SIMULATED trace replay on the hallway payload-sweep session; pipelining upper bound",
+    "base_dir": "..",
+    "traces": {
+      "hallway_serial20": {
+        "run": "runs/final/payload-sweep/weak/test/weak-hallway-20261205-034730-783530Z",
+        "source": "cadence20"
+      }
+    },
+    "tasks": [
+      "mjc_walker"
+    ],
+    "checkpoint_dir": "checkpoints/24/policies",
+    "seed": 42,
+    "episodes": 100,
+    "control_ms": 20,
+    "offset_stride_s": 7.919,
+    "mappings": [
+      "outage"
+    ],
+    "predictor": {
+      "kind": "quantile",
+      "window": 8,
+      "quantile_level": 0.5,
+      "initial_ms": 60
+    },
+    "schedulers": {
+      "B0_fixed_s4": {
+        "kind": "fixed",
+        "s_min": 4
+      },
+      "B1_fixed_s1": {
+        "kind": "fixed",
+        "s_min": 1
+      },
+      "A2_fixed1_rescue": {
+        "kind": "rescue",
+        "tau": 2,
+        "base": {
+          "kind": "fixed",
+          "s_min": 1
+        }
+      },
+      "P_window2": {
+        "kind": "window",
+        "window": 2
+      },
+      "P_window4": {
+        "kind": "window",
+        "window": 4
+      },
+      "P_window8": {
+        "kind": "window",
+        "window": 8
+      }
+    }
+  },
+  "status": "completed",
+  "traces": {
+    "hallway_serial20": {
+      "run": "C:\\Users\\terrywang\\Desktop\\CS386W_HW3\\Wireless-RTC\\runs\\final\\payload-sweep\\weak\\test\\weak-hallway-20261205-034730-783530Z",
+      "source": "cadence20",
+      "trace_sha256": "deb24be2186d429de289e7a3d402e76029aa484131b8f4d4288d039b0468a42b",
+      "requests": 1672
+    }
+  },
+  "tasks": {
+    "mjc_walker": {
+      "checkpoint_sha256": "7c0f6afa298f7eb09a91e1355b9cd94823935ec0590fe94a3e3dbdac01dc98f6",
+      "horizon": 8,
+      "max_steps": 256,
+      "action_ranges": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ]
+    }
+  },
+  "elapsed_s": 57467.303372621536
+}

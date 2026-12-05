@@ -1,0 +1,12 @@
+{
+  "kind": "trace_replay_simulated_merge",
+  "label": "SIMULATED trace replay; not live Wi-Fi",
+  "runs": [
+    "runs\\trace-replay\\pipe-catcher_v3-hallway_serial20-20261205-051041-563506Z",
+    "runs\\trace-replay\\pipe-catcher_v3-hallway_stream-20261205-051041-563506Z",
+    "runs\\trace-replay\\pipe-hard_lunar_lander-hallway_serial20-20261205-051041-569684Z",
+    "runs\\trace-replay\\pipe-hard_lunar_lander-hallway_stream-20261205-051041-576949Z",
+    "runs\\trace-replay\\pipe-mjc_walker-hallway_serial20-20261205-051041-599118Z",
+    "runs\\trace-replay\\pipe-mjc_walker-hallway_stream-20261205-051041-606758Z"
+  ]
+}

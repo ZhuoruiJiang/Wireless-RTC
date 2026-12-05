@@ -1,0 +1,87 @@
+{
+  "kind": "trace_replay_simulated",
+  "label": "SIMULATED trace replay (logical time, local policy); not a live Wi-Fi rollout",
+  "config": {
+    "schema_version": 1,
+    "label": "SIMULATED trace replay on the hallway payload-sweep session; pipelining upper bound",
+    "base_dir": "..",
+    "traces": {
+      "hallway_stream": {
+        "run": "runs/final/payload-sweep/weak/test/weak-hallway-20261205-034730-783530Z",
+        "source": "stream"
+      }
+    },
+    "tasks": [
+      "catcher_v3"
+    ],
+    "checkpoint_dir": "checkpoints/24/policies",
+    "seed": 42,
+    "episodes": 100,
+    "control_ms": 20,
+    "offset_stride_s": 7.919,
+    "mappings": [
+      "outage"
+    ],
+    "predictor": {
+      "kind": "quantile",
+      "window": 8,
+      "quantile_level": 0.5,
+      "initial_ms": 60
+    },
+    "schedulers": {
+      "B0_fixed_s4": {
+        "kind": "fixed",
+        "s_min": 4
+      },
+      "B1_fixed_s1": {
+        "kind": "fixed",
+        "s_min": 1
+      },
+      "A2_fixed1_rescue": {
+        "kind": "rescue",
+        "tau": 2,
+        "base": {
+          "kind": "fixed",
+          "s_min": 1
+        }
+      },
+      "P_window2": {
+        "kind": "window",
+        "window": 2
+      },
+      "P_window4": {
+        "kind": "window",
+        "window": 4
+      },
+      "P_window8": {
+        "kind": "window",
+        "window": 8
+      }
+    }
+  },
+  "status": "completed",
+  "traces": {
+    "hallway_stream": {
+      "run": "C:\\Users\\terrywang\\Desktop\\CS386W_HW3\\Wireless-RTC\\runs\\final\\payload-sweep\\weak\\test\\weak-hallway-20261205-034730-783530Z",
+      "source": "stream",
+      "trace_sha256": "5e266fa34e6df0f0b38405fa2a15f67549303bad58b63e94c51c76157813aa2d",
+      "requests": 17651
+    }
+  },
+  "tasks": {
+    "catcher_v3": {
+      "checkpoint_sha256": "926d2d3821fb31be8cfa24532711efe52ba10d62786e332a48c5a20431b43c00",
+      "horizon": 8,
+      "max_steps": 256,
+      "action_ranges": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ]
+    }
+  },
+  "elapsed_s": 56322.55417537689
+}

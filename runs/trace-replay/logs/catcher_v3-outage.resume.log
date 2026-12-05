@@ -1,0 +1,21 @@
+Resuming: runs/trace-replay/catcher_v3-outage-20261205-000512-370098Z
+[    220s] catcher_v3 weak outage A2_buffer_rescue: solve 85/100, fallback 4.87%
+[    409s] catcher_v3 weak outage A2_fixed4_rescue: solve 86/100, fallback 5.28%
+[    599s] catcher_v3 strong outage B0_fixed_s4: solve 95/100, fallback 0.01%
+[    845s] catcher_v3 strong outage B1_fixed_s2: solve 97/100, fallback 0.00%
+[   1181s] catcher_v3 strong outage B1_fixed_s1: solve 100/100, fallback 0.00%
+[   1339s] catcher_v3 strong outage A1_buffer: solve 95/100, fallback 0.01%
+[   1480s] catcher_v3 strong outage A2_buffer_rescue: solve 95/100, fallback 0.01%
+[   1619s] catcher_v3 strong outage A2_fixed4_rescue: solve 95/100, fallback 0.01%
+{"trace": "strong", "mapping": "outage", "scheduler": "A1_buffer", "tasks": 1, "mean_solve_rate": 0.95, "mean_fallback_pct": 0.014753614635585718, "mean_requests_per_s": 12.747123045146061, "mean_mismatched_switch_pct": 0.1757469244288225, "mean_jump_p95": 1.2457314359239307}
+{"trace": "strong", "mapping": "outage", "scheduler": "A2_buffer_rescue", "tasks": 1, "mean_solve_rate": 0.95, "mean_fallback_pct": 0.014753614635585718, "mean_requests_per_s": 12.761876659781647, "mean_mismatched_switch_pct": 0.17584994138335286, "mean_jump_p95": 1.2457314359239307}
+{"trace": "strong", "mapping": "outage", "scheduler": "A2_fixed4_rescue", "tasks": 1, "mean_solve_rate": 0.95, "mean_fallback_pct": 0.014753614635585718, "mean_requests_per_s": 12.761876659781647, "mean_mismatched_switch_pct": 0.17584994138335286, "mean_jump_p95": 1.2457314359239307}
+{"trace": "strong", "mapping": "outage", "scheduler": "B0_fixed_s4", "tasks": 1, "mean_solve_rate": 0.95, "mean_fallback_pct": 0.014753614635585718, "mean_requests_per_s": 12.747123045146061, "mean_mismatched_switch_pct": 0.1757469244288225, "mean_jump_p95": 1.2457314359239307}
+{"trace": "strong", "mapping": "outage", "scheduler": "B1_fixed_s1", "tasks": 1, "mean_solve_rate": 1.0, "mean_fallback_pct": 0.0, "mean_requests_per_s": 49.84891977640127, "mean_mismatched_switch_pct": 0.13848284351438683, "mean_jump_p95": 1.13377838621796}
+{"trace": "strong", "mapping": "outage", "scheduler": "B1_fixed_s2", "tasks": 1, "mean_solve_rate": 0.97, "mean_fallback_pct": 0.0, "mean_requests_per_s": 25.150375939849624, "mean_mismatched_switch_pct": 0.21224984839296543, "mean_jump_p95": 1.1456002394085298}
+{"trace": "weak", "mapping": "outage", "scheduler": "A1_buffer", "tasks": 1, "mean_solve_rate": 0.83, "mean_fallback_pct": 4.818933561448532, "mean_requests_per_s": 12.610493299116053, "mean_mismatched_switch_pct": 8.415554265815437, "mean_jump_p95": 1.253257}
+{"trace": "weak", "mapping": "outage", "scheduler": "A2_buffer_rescue", "tasks": 1, "mean_solve_rate": 0.85, "mean_fallback_pct": 4.867634500426986, "mean_requests_per_s": 13.25789923142613, "mean_mismatched_switch_pct": 7.79896013864818, "mean_jump_p95": 1.2411139027642197}
+{"trace": "weak", "mapping": "outage", "scheduler": "A2_fixed4_rescue", "tasks": 1, "mean_solve_rate": 0.86, "mean_fallback_pct": 5.283232094928662, "mean_requests_per_s": 12.537081508687667, "mean_mismatched_switch_pct": 7.893139040680024, "mean_jump_p95": 1.250926198921268}
+{"trace": "weak", "mapping": "outage", "scheduler": "B0_fixed_s4", "tasks": 1, "mean_solve_rate": 0.85, "mean_fallback_pct": 4.945133247826707, "mean_requests_per_s": 12.120564343736639, "mean_mismatched_switch_pct": 8.761329305135952, "mean_jump_p95": 1.253257}
+{"trace": "weak", "mapping": "outage", "scheduler": "B1_fixed_s1", "tasks": 1, "mean_solve_rate": 0.93, "mean_fallback_pct": 4.339622641509434, "mean_requests_per_s": 42.98258345428157, "mean_mismatched_switch_pct": 4.822597313124354, "mean_jump_p95": 1.142161}
+{"trace": "weak", "mapping": "outage", "scheduler": "B1_fixed_s2", "tasks": 1, "mean_solve_rate": 0.89, "mean_fallback_pct": 4.057382987972757, "mean_requests_per_s": 23.047384437038108, "mean_mismatched_switch_pct": 6.799230275817832, "mean_jump_p95": 1.160704}

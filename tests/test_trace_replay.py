@@ -111,6 +111,16 @@ class RunEpisodeTest(unittest.TestCase):
         result = replay(rtts, make_scheduler(dict(kind="rescue", tau=2, base=dict(kind="fixed", s_min=4))), steps=6)
         self.assertEqual(result["inconsistent"], 1)
 
+    def test_pipelining_survives_delays_that_starve_a_serial_client(self):
+        # Every request takes 100 ms (5 ticks): serial needs 5 + 5 > 8 ticks of chunk, so it
+        # starves; with requests every tick a fresh chunk arrives every tick.
+        serial = replay([100.], make_scheduler(dict(kind="fixed", s_min=1)), steps=60)
+        piped = replay([100.], make_scheduler(dict(kind="window", window=8)), steps=60)
+        self.assertGreater(serial["fallback_ticks"], 0)
+        self.assertEqual(piped["fallback_ticks"], 0)
+        self.assertGreater(serial["longest_fallback"], 0)
+        self.assertLessEqual(piped["age_max"], 7)
+
     def test_saved_rows_round_trip_for_resume(self):
         import json, tempfile
         from pathlib import Path
@@ -118,6 +128,7 @@ class RunEpisodeTest(unittest.TestCase):
         row = dict(task="a", trace="w", mapping="outage", scheduler="s", episode=3, seed=45,
                    trace_offset_ms=12.5, control_ms=20, success=True, steps=70, requests=9, switches=8,
                    mismatched_switches=1, expired=0, inconsistent=1, lost=0, fallback_ticks=2,
+                   stale_prefix=0, longest_fallback=2, age_sum=100, age_max=7,
                    jumps_json=json.dumps([0.25]))
         with tempfile.TemporaryDirectory() as directory:
             write_csv(Path(directory) / "episodes.csv", [row])

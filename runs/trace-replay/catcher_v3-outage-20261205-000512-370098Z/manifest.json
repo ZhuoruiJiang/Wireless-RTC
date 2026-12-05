@@ -1,0 +1,103 @@
+{
+  "kind": "trace_replay_simulated",
+  "label": "SIMULATED trace replay (logical time, local policy); not a live Wi-Fi rollout",
+  "config": {
+    "schema_version": 1,
+    "label": "SIMULATED trace replay; not live Wi-Fi",
+    "base_dir": "..",
+    "traces": {
+      "weak": "runs/midterm/network-characterization/weak/test/network-characterize-20261030-064156-590640Z",
+      "strong": "runs/midterm/network-characterization/stable/test/network-characterize-20261030-022704-826585Z"
+    },
+    "tasks": [
+      "catcher_v3"
+    ],
+    "checkpoint_dir": "checkpoints/24/policies",
+    "seed": 42,
+    "episodes": 100,
+    "control_ms": 20,
+    "offset_stride_s": 7.919,
+    "mappings": [
+      "outage"
+    ],
+    "predictor": {
+      "kind": "quantile",
+      "window": 8,
+      "quantile_level": 0.5,
+      "initial_ms": 60
+    },
+    "schedulers": {
+      "B0_fixed_s4": {
+        "kind": "fixed",
+        "s_min": 4
+      },
+      "B1_fixed_s2": {
+        "kind": "fixed",
+        "s_min": 2
+      },
+      "B1_fixed_s1": {
+        "kind": "fixed",
+        "s_min": 1
+      },
+      "A1_buffer": {
+        "kind": "buffer",
+        "s_target": 4,
+        "quantile_level": 0.9,
+        "margin": 1,
+        "window": 8
+      },
+      "A2_buffer_rescue": {
+        "kind": "rescue",
+        "tau": 2,
+        "base": {
+          "kind": "buffer",
+          "s_target": 4,
+          "quantile_level": 0.9,
+          "margin": 1,
+          "window": 8
+        }
+      },
+      "A2_fixed4_rescue": {
+        "kind": "rescue",
+        "tau": 2,
+        "base": {
+          "kind": "fixed",
+          "s_min": 4
+        }
+      }
+    }
+  },
+  "status": "completed",
+  "traces": {
+    "weak": {
+      "run": "C:\\Users\\terrywang\\Desktop\\CS386W_HW3\\Wireless-RTC\\runs\\midterm\\network-characterization\\weak\\test\\network-characterize-20261030-064156-590640Z",
+      "trace_sha256": "a3bf6e3cf16829db25a8a6337b6a6d093ce7f6808c934bfc89e995a9d47c6b78",
+      "requests": 5237
+    },
+    "strong": {
+      "run": "C:\\Users\\terrywang\\Desktop\\CS386W_HW3\\Wireless-RTC\\runs\\midterm\\network-characterization\\stable\\test\\network-characterize-20261030-022704-826585Z",
+      "trace_sha256": "16036532be32e3863863cebb56d62f1fc85a4bbdf411f4717c8ac1363149f36a",
+      "requests": 6431
+    }
+  },
+  "tasks": {
+    "catcher_v3": {
+      "checkpoint_sha256": "926d2d3821fb31be8cfa24532711efe52ba10d62786e332a48c5a20431b43c00",
+      "horizon": 8,
+      "max_steps": 256,
+      "action_ranges": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ]
+    }
+  },
+  "resumed": [
+    "2026-12-04T19:46:41"
+  ],
+  "error": null,
+  "elapsed_s": 1619.1061425209045
+}

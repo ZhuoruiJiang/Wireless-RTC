@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "label": "SIMULATED trace replay on the hallway payload-sweep session; pipelining upper bound",
+  "base_dir": "..",
+  "traces": {
+    "hallway_serial20": {
+      "run": "runs/final/payload-sweep/walking/test/weak-hallway-20261205-034730-783530Z",
+      "source": "cadence20"
+    },
+    "hallway_stream": {
+      "run": "runs/final/payload-sweep/walking/test/weak-hallway-20261205-034730-783530Z",
+      "source": "stream"
+    }
+  },
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander",
+    "mjc_walker"
+  ],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": 100,
+  "control_ms": 20,
+  "offset_stride_s": 7.919,
+  "mappings": [
+    "outage"
+  ],
+  "predictor": {
+    "kind": "quantile",
+    "window": 8,
+    "quantile_level": 0.5,
+    "initial_ms": 60
+  },
+  "schedulers": {
+    "B0_fixed_s4": {
+      "kind": "fixed",
+      "s_min": 4
+    },
+    "B1_fixed_s1": {
+      "kind": "fixed",
+      "s_min": 1
+    },
+    "A2_fixed1_rescue": {
+      "kind": "rescue",
+      "tau": 2,
+      "base": {
+        "kind": "fixed",
+        "s_min": 1
+      }
+    },
+    "P_window2": {
+      "kind": "window",
+      "window": 2
+    },
+    "P_window4": {
+      "kind": "window",
+      "window": 4
+    },
+    "P_window8": {
+      "kind": "window",
+      "window": 8
+    }
+  }
+}

@@ -1,0 +1,10 @@
+Output: runs\trace-replay\combo-catcher_v3-indexed-20261205-030826-949177Z
+Output: runs\trace-replay\combo-catcher_v3-indexed-20261205-030826-949177Z
+[    275s] catcher_v3 weak indexed A2_fixed1_rescue: solve 86/100, fallback 3.50%
+[    640s] catcher_v3 weak indexed A2_fixed2_rescue: solve 88/100, fallback 2.83%
+[   1011s] catcher_v3 strong indexed A2_fixed1_rescue: solve 100/100, fallback 0.00%
+[   1250s] catcher_v3 strong indexed A2_fixed2_rescue: solve 97/100, fallback 0.00%
+{"trace": "strong", "mapping": "indexed", "scheduler": "A2_fixed1_rescue", "tasks": 1, "mean_solve_rate": 1.0, "mean_fallback_pct": 0.0, "mean_requests_per_s": 49.1867469879518, "mean_mismatched_switch_pct": 1.387589647645775, "mean_jump_p95": 1.1341504254642942}
+{"trace": "strong", "mapping": "indexed", "scheduler": "A2_fixed2_rescue", "tasks": 1, "mean_solve_rate": 0.97, "mean_fallback_pct": 0.0, "mean_requests_per_s": 25.165165165165167, "mean_mismatched_switch_pct": 1.2738853503184713, "mean_jump_p95": 1.142443178686167}
+{"trace": "weak", "mapping": "indexed", "scheduler": "A2_fixed1_rescue", "tasks": 1, "mean_solve_rate": 0.86, "mean_fallback_pct": 3.5000729181857957, "mean_requests_per_s": 35.13198191628992, "mean_mismatched_switch_pct": 20.84658673843895, "mean_jump_p95": 1.183869162149521}
+{"trace": "weak", "mapping": "indexed", "scheduler": "A2_fixed2_rescue", "tasks": 1, "mean_solve_rate": 0.88, "mean_fallback_pct": 2.834900117508813, "mean_requests_per_s": 24.27291421856639, "mean_mismatched_switch_pct": 21.601423487544483, "mean_jump_p95": 1.1801325022627998}

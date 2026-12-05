@@ -1,0 +1,20 @@
+Resuming: runs/trace-replay/hard_lunar_lander-indexed-20261205-000512-379268Z
+[    177s] hard_lunar_lander weak indexed A2_fixed4_rescue: solve 84/100, fallback 4.04%
+[    290s] hard_lunar_lander strong indexed B0_fixed_s4: solve 96/100, fallback 0.00%
+[    489s] hard_lunar_lander strong indexed B1_fixed_s2: solve 98/100, fallback 0.22%
+[    744s] hard_lunar_lander strong indexed B1_fixed_s1: solve 98/100, fallback 0.28%
+[    891s] hard_lunar_lander strong indexed A1_buffer: solve 96/100, fallback 0.00%
+[   1023s] hard_lunar_lander strong indexed A2_buffer_rescue: solve 96/100, fallback 0.00%
+[   1136s] hard_lunar_lander strong indexed A2_fixed4_rescue: solve 96/100, fallback 0.00%
+{"trace": "strong", "mapping": "indexed", "scheduler": "A1_buffer", "tasks": 1, "mean_solve_rate": 0.96, "mean_fallback_pct": 0.0, "mean_requests_per_s": 12.905138339920947, "mean_mismatched_switch_pct": 1.2539184952978057, "mean_jump_p95": 1.1578090039826894}
+{"trace": "strong", "mapping": "indexed", "scheduler": "A2_buffer_rescue", "tasks": 1, "mean_solve_rate": 0.96, "mean_fallback_pct": 0.0, "mean_requests_per_s": 12.92490118577075, "mean_mismatched_switch_pct": 1.1755485893416928, "mean_jump_p95": 1.1578090039826894}
+{"trace": "strong", "mapping": "indexed", "scheduler": "A2_fixed4_rescue", "tasks": 1, "mean_solve_rate": 0.96, "mean_fallback_pct": 0.0, "mean_requests_per_s": 12.92490118577075, "mean_mismatched_switch_pct": 1.1755485893416928, "mean_jump_p95": 1.1578090039826894}
+{"trace": "strong", "mapping": "indexed", "scheduler": "B0_fixed_s4", "tasks": 1, "mean_solve_rate": 0.96, "mean_fallback_pct": 0.0, "mean_requests_per_s": 12.905138339920947, "mean_mismatched_switch_pct": 1.2539184952978057, "mean_jump_p95": 1.1578090039826894}
+{"trace": "strong", "mapping": "indexed", "scheduler": "B1_fixed_s1", "tasks": 1, "mean_solve_rate": 0.98, "mean_fallback_pct": 0.2847843775427177, "mean_requests_per_s": 48.952400325467856, "mean_mismatched_switch_pct": 1.3155102906853384, "mean_jump_p95": 1.052792095621452}
+{"trace": "strong", "mapping": "indexed", "scheduler": "B1_fixed_s2", "tasks": 1, "mean_solve_rate": 0.98, "mean_fallback_pct": 0.22253692089823993, "mean_requests_per_s": 25.085980173983412, "mean_mismatched_switch_pct": 1.439736733854381, "mean_jump_p95": 1.0685196685708742}
+{"trace": "weak", "mapping": "indexed", "scheduler": "A1_buffer", "tasks": 1, "mean_solve_rate": 0.77, "mean_fallback_pct": 7.079823505816286, "mean_requests_per_s": 12.735659847573205, "mean_mismatched_switch_pct": 22.350993377483444, "mean_jump_p95": 1.163985}
+{"trace": "weak", "mapping": "indexed", "scheduler": "A2_buffer_rescue", "tasks": 1, "mean_solve_rate": 0.86, "mean_fallback_pct": 3.2773780975219826, "mean_requests_per_s": 14.888089528377298, "mean_mismatched_switch_pct": 19.826224328593998, "mean_jump_p95": 1.169231}
+{"trace": "weak", "mapping": "indexed", "scheduler": "A2_fixed4_rescue", "tasks": 1, "mean_solve_rate": 0.84, "mean_fallback_pct": 4.038772213247173, "mean_requests_per_s": 13.600565428109853, "mean_mismatched_switch_pct": 21.727748691099478, "mean_jump_p95": 1.1708200688460875}
+{"trace": "weak", "mapping": "indexed", "scheduler": "B0_fixed_s4", "tasks": 1, "mean_solve_rate": 0.79, "mean_fallback_pct": 6.95424309614997, "mean_requests_per_s": 12.0741785930256, "mean_mismatched_switch_pct": 23.117338003502628, "mean_jump_p95": 1.163929}
+{"trace": "weak", "mapping": "indexed", "scheduler": "B1_fixed_s1", "tasks": 1, "mean_solve_rate": 0.7, "mean_fallback_pct": 8.823529411764707, "mean_requests_per_s": 27.413007456503728, "mean_mismatched_switch_pct": 24.436536180308423, "mean_jump_p95": 1.076668}
+{"trace": "weak", "mapping": "indexed", "scheduler": "B1_fixed_s2", "tasks": 1, "mean_solve_rate": 0.74, "mean_fallback_pct": 8.366993652625505, "mean_requests_per_s": 20.292363916137717, "mean_mismatched_switch_pct": 24.71407260069617, "mean_jump_p95": 1.081326}

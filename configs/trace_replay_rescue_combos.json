@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "label": "SIMULATED trace replay; not live Wi-Fi",
+  "base_dir": "..",
+  "traces": {
+    "weak": "runs/midterm/network-characterization/weak/test/network-characterize-20261030-064156-590640Z",
+    "strong": "runs/midterm/network-characterization/stable/test/network-characterize-20261030-022704-826585Z"
+  },
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander",
+    "mjc_walker"
+  ],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": 100,
+  "control_ms": 20,
+  "offset_stride_s": 7.919,
+  "mappings": [
+    "indexed",
+    "outage"
+  ],
+  "predictor": {
+    "kind": "quantile",
+    "window": 8,
+    "quantile_level": 0.5,
+    "initial_ms": 60
+  },
+  "schedulers": {
+    "A2_fixed1_rescue": {
+      "kind": "rescue",
+      "tau": 2,
+      "base": {
+        "kind": "fixed",
+        "s_min": 1
+      }
+    },
+    "A2_fixed2_rescue": {
+      "kind": "rescue",
+      "tau": 2,
+      "base": {
+        "kind": "fixed",
+        "s_min": 2
+      }
+    }
+  }
+}
