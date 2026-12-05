@@ -1,0 +1,97 @@
+{
+  "phase_b": {
+    "flows": {
+      "up_small": {
+        "direction": "up",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 61000,
+        "datagram_loss_pct": 0.0,
+        "periods": 61000,
+        "period_loss_pct": 0.0,
+        "loss_bursts": 0,
+        "single_period_losses": 0,
+        "longest_loss_burst_periods": 0,
+        "longest_loss_burst_ms": 0,
+        "one_way_excess": {
+          "n": 61000,
+          "p50_ms": 1.078889,
+          "p90_ms": 1.991508,
+          "p99_ms": 4.890383,
+          "max_ms": 18.715346,
+          "over_50ms_pct": 0.0
+        },
+        "silent_gaps_over_80ms": {
+          "count": 0,
+          "longest_ms": 22.709264,
+          "p50_ms": null
+        },
+        "sender_errors": 0
+      },
+      "down_small": {
+        "direction": "down",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 61000,
+        "datagram_loss_pct": 0.0,
+        "periods": 61000,
+        "period_loss_pct": 0.0,
+        "loss_bursts": 0,
+        "single_period_losses": 0,
+        "longest_loss_burst_periods": 0,
+        "longest_loss_burst_ms": 0,
+        "one_way_excess": {
+          "n": 61000,
+          "p50_ms": 2.172683,
+          "p90_ms": 2.993972,
+          "p99_ms": 6.604746,
+          "max_ms": 21.708457,
+          "over_50ms_pct": 0.0
+        },
+        "silent_gaps_over_80ms": {
+          "count": 0,
+          "longest_ms": 23.6732,
+          "p50_ms": null
+        },
+        "sender_errors": 0
+      }
+    },
+    "silence_both_directions": {
+      "threshold_ms": 80,
+      "uplink_only_gaps": 0,
+      "downlink_only_gaps": 0,
+      "both_directions_gaps": 0,
+      "both_longest_ms": null
+    }
+  },
+  "phase_b_quic": {
+    "or": {
+      "requests": 7500,
+      "states": {
+        "answered": 7500
+      },
+      "answered_latency_p50_ms": 42.309200048446655,
+      "answered_latency_p95_ms": 45.89339995384216,
+      "answered_latency_p99_ms": 48.14559984207153,
+      "answered_latency_max_ms": 61.06310033798218,
+      "adopted": 7500,
+      "adopted_latency_p50_ms": 42.309200048446655,
+      "adopted_latency_p95_ms": 45.89339995384216
+    },
+    "isr": {
+      "requests": 7500,
+      "states": {
+        "answered": 7500
+      },
+      "answered_latency_p50_ms": 41.16819977760315,
+      "answered_latency_p95_ms": 43.63860011100769,
+      "answered_latency_p99_ms": 46.854000091552734,
+      "answered_latency_max_ms": 72.98369979858398,
+      "adopted": 7500,
+      "adopted_latency_p50_ms": 41.16819977760315,
+      "adopted_latency_p95_ms": 43.63860011100769
+    }
+  }
+}

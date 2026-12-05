@@ -1,0 +1,137 @@
+{
+  "kind": "packet_trace_session",
+  "status": "completed",
+  "server": "45.56.67.233",
+  "server_ip": "45.56.67.233",
+  "udp_port": 47000,
+  "quic_port": 4433,
+  "phases": [
+    "a",
+    "b"
+  ],
+  "a_duration_s": 900,
+  "b_duration_s": 300,
+  "notes": "dorm desk, stationary, on AC",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "flows": {
+    "up_small": {
+      "flow_id": 1,
+      "direction": "up",
+      "period_ms": 5.0,
+      "fragments": 1,
+      "datagram_bytes": 64,
+      "offset_ms": 0.0
+    },
+    "down_small": {
+      "flow_id": 2,
+      "direction": "down",
+      "period_ms": 5.0,
+      "fragments": 1,
+      "datagram_bytes": 64,
+      "offset_ms": 2.5
+    },
+    "up_request": {
+      "flow_id": 3,
+      "direction": "up",
+      "period_ms": 40.0,
+      "fragments": 5,
+      "datagram_bytes": 1133,
+      "offset_ms": 1.0
+    },
+    "down_reply": {
+      "flow_id": 4,
+      "direction": "down",
+      "period_ms": 40.0,
+      "fragments": 1,
+      "datagram_bytes": 1230,
+      "offset_ms": 21.0
+    }
+  },
+  "wifi": {
+    "enabled": true,
+    "interface": null,
+    "interval_ms": 500
+  },
+  "note": "UDP packet trace with per-packet send/receive times on both sides (laptop clock perf_counter-anchored, server NTP). Phase B adds live QUIC OR and ISR probes (5.6 KB requests every 40 ms, 10 ms server hold, 1.2 KB replies).",
+  "started_wall_time_ns": 1796454418990445700,
+  "sessions": {
+    "phase_a": "26153964",
+    "phase_b_quic": "ce918d81",
+    "phase_b": "b9691655"
+  },
+  "setting": "strong",
+  "split": "test",
+  "config": {
+    "command": "packet-trace",
+    "output": "runs\\final\\packet-trace\\strong\\test\\strong-desk-20261205-070657-410793Z",
+    "tag": "strong-desk",
+    "output_root": "runs",
+    "experiment": "final",
+    "setting": "strong",
+    "split": "test",
+    "server": "45.56.67.233",
+    "udp_port": 47000,
+    "quic_port": 4433,
+    "ssh": null,
+    "server_log_root": "/root/trace-logs",
+    "phases": [
+      "a",
+      "b"
+    ],
+    "a_duration_s": 900,
+    "b_duration_s": 300,
+    "no_snapshots": false,
+    "no_wifi": false,
+    "wifi_interface": null,
+    "wifi_interval_ms": 500,
+    "notes": "dorm desk, stationary, on AC"
+  },
+  "created_utc": "2026-12-05T07:06:57.458924+00:00",
+  "python": "3.11.17",
+  "git_commit": "8c4933fbdf9e8ad1c7388cbb9cc754e7d4fb3a51",
+  "upstream_commit": "8c4933fbdf9e8ad1c7388cbb9cc754e7d4fb3a51",
+  "git_dirty": true,
+  "phase_a_start_wall_time_ns": 1796454435449305000,
+  "phase_b_start_wall_time_ns": 1796455337503739800,
+  "quic_client_summary": {
+    "or": {
+      "requests": 7478,
+      "states": {
+        "answered": 7474,
+        "busy": 4
+      },
+      "answered_latency_p50_ms": 39.65190005302429,
+      "answered_latency_p95_ms": 43.05640006065369,
+      "answered_latency_p99_ms": 47.94950032234192,
+      "answered_latency_max_ms": 312.5631000995636,
+      "adopted": 7474,
+      "adopted_latency_p50_ms": 39.65190005302429,
+      "adopted_latency_p95_ms": 43.05640006065369
+    },
+    "isr": {
+      "requests": 7477,
+      "states": {
+        "answered": 7460,
+        "cancelled:upload_stuck": 10,
+        "busy": 3,
+        "cancelled:expired": 4
+      },
+      "answered_latency_p50_ms": 38.84920001029968,
+      "answered_latency_p95_ms": 41.56069993972778,
+      "answered_latency_p99_ms": 45.76830005645752,
+      "answered_latency_max_ms": 327.6267001628876,
+      "adopted": 7460,
+      "adopted_latency_p50_ms": 38.84920001029968,
+      "adopted_latency_p95_ms": 41.56069993972778
+    }
+  },
+  "ended_wall_time_ns": 1796455646405783300,
+  "server_logs_fetched": {
+    "phase_a/server_arrivals.csv": true,
+    "phase_a/server_sends.csv": true,
+    "phase_b/server_arrivals.csv": true,
+    "phase_b/server_sends.csv": true,
+    "phase_b/quic_server.csv": true
+  },
+  "phase_b_invalid": "Phase B of this session is not valid: the probe thread shared a process with the QUIC client whose in-memory qlog grew until garbage-collection pauses stalled sending and receiving (6 stalls of 86-290 ms). Phase A is valid. Valid phase B for this location: strong-desk-phaseb-20261205-073920-210567Z."
+}

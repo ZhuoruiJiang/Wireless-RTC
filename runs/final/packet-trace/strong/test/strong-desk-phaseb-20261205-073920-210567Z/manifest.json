@@ -1,0 +1,127 @@
+{
+  "kind": "packet_trace_session",
+  "status": "completed",
+  "server": "45.56.67.233",
+  "server_ip": "45.56.67.233",
+  "udp_port": 47000,
+  "quic_port": 4433,
+  "phases": [
+    "b"
+  ],
+  "a_duration_s": 900,
+  "b_duration_s": 300,
+  "notes": "dorm desk, stationary, on AC; phase B with warm-up, separate probe process, streaming qlog, PTO-based ISR upload deadline",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "flows": {
+    "up_small": {
+      "flow_id": 1,
+      "direction": "up",
+      "period_ms": 5.0,
+      "fragments": 1,
+      "datagram_bytes": 64,
+      "offset_ms": 0.0
+    },
+    "down_small": {
+      "flow_id": 2,
+      "direction": "down",
+      "period_ms": 5.0,
+      "fragments": 1,
+      "datagram_bytes": 64,
+      "offset_ms": 2.5
+    },
+    "up_request": {
+      "flow_id": 3,
+      "direction": "up",
+      "period_ms": 40.0,
+      "fragments": 5,
+      "datagram_bytes": 1133,
+      "offset_ms": 1.0
+    },
+    "down_reply": {
+      "flow_id": 4,
+      "direction": "down",
+      "period_ms": 40.0,
+      "fragments": 1,
+      "datagram_bytes": 1230,
+      "offset_ms": 21.0
+    }
+  },
+  "wifi": {
+    "enabled": true,
+    "interface": null,
+    "interval_ms": 500
+  },
+  "note": "UDP packet trace with per-packet send/receive times on both sides (laptop clock perf_counter-anchored, server NTP). Phase B adds live QUIC OR and ISR probes (5.6 KB requests every 40 ms, 10 ms server hold, 1.2 KB replies).",
+  "started_wall_time_ns": 1796456361962083700,
+  "sessions": {
+    "phase_b": "229ff684",
+    "phase_b_quic": "4eaab57c"
+  },
+  "setting": "strong",
+  "split": "test",
+  "config": {
+    "command": "packet-trace",
+    "output": "runs\\final\\packet-trace\\strong\\test\\strong-desk-phaseb-20261205-073920-210567Z",
+    "tag": "strong-desk-phaseb",
+    "output_root": "runs",
+    "experiment": "final",
+    "setting": "strong",
+    "split": "test",
+    "server": "45.56.67.233",
+    "udp_port": 47000,
+    "quic_port": 4433,
+    "ssh": null,
+    "server_log_root": "/root/trace-logs",
+    "phases": [
+      "b"
+    ],
+    "a_duration_s": 900,
+    "b_duration_s": 300,
+    "no_snapshots": false,
+    "no_wifi": false,
+    "wifi_interface": null,
+    "wifi_interval_ms": 500,
+    "notes": "dorm desk, stationary, on AC; phase B with warm-up, separate probe process, streaming qlog, PTO-based ISR upload deadline"
+  },
+  "created_utc": "2026-12-05T07:39:20.250864+00:00",
+  "python": "3.11.17",
+  "git_commit": "8c4933fbdf9e8ad1c7388cbb9cc754e7d4fb3a51",
+  "upstream_commit": "8c4933fbdf9e8ad1c7388cbb9cc754e7d4fb3a51",
+  "git_dirty": true,
+  "phase_b_start_wall_time_ns": 1796456389063304200,
+  "phase_b_quic_start_wall_time_ns": 1796456392207483500,
+  "quic_client_summary": {
+    "or": {
+      "requests": 7500,
+      "states": {
+        "answered": 7500
+      },
+      "answered_latency_p50_ms": 42.309200048446655,
+      "answered_latency_p95_ms": 45.89339995384216,
+      "answered_latency_p99_ms": 48.14559984207153,
+      "answered_latency_max_ms": 61.06310033798218,
+      "adopted": 7500,
+      "adopted_latency_p50_ms": 42.309200048446655,
+      "adopted_latency_p95_ms": 45.89339995384216
+    },
+    "isr": {
+      "requests": 7500,
+      "states": {
+        "answered": 7500
+      },
+      "answered_latency_p50_ms": 41.16819977760315,
+      "answered_latency_p95_ms": 43.63860011100769,
+      "answered_latency_p99_ms": 46.854000091552734,
+      "answered_latency_max_ms": 72.98369979858398,
+      "adopted": 7500,
+      "adopted_latency_p50_ms": 41.16819977760315,
+      "adopted_latency_p95_ms": 43.63860011100769
+    }
+  },
+  "ended_wall_time_ns": 1796456698094886700,
+  "server_logs_fetched": {
+    "phase_b/server_arrivals.csv": true,
+    "phase_b/server_sends.csv": true,
+    "phase_b/quic_server.csv": true
+  }
+}

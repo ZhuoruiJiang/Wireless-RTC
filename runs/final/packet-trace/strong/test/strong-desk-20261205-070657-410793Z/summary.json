@@ -1,0 +1,232 @@
+{
+  "phase_a": {
+    "flows": {
+      "up_small": {
+        "direction": "up",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 180000,
+        "datagram_loss_pct": 0.0,
+        "periods": 180000,
+        "period_loss_pct": 0.0,
+        "loss_bursts": 0,
+        "single_period_losses": 0,
+        "longest_loss_burst_periods": 0,
+        "longest_loss_burst_ms": 0,
+        "one_way_excess": {
+          "n": 180000,
+          "p50_ms": 0.999225,
+          "p90_ms": 1.627579,
+          "p99_ms": 4.703257,
+          "max_ms": 20.930547,
+          "over_50ms_pct": 0.0
+        },
+        "silent_gaps_over_80ms": {
+          "count": 0,
+          "longest_ms": 24.0115,
+          "p50_ms": null
+        },
+        "sender_errors": 0
+      },
+      "down_small": {
+        "direction": "down",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 180000,
+        "datagram_loss_pct": 0.0,
+        "periods": 180000,
+        "period_loss_pct": 0.0,
+        "loss_bursts": 0,
+        "single_period_losses": 0,
+        "longest_loss_burst_periods": 0,
+        "longest_loss_burst_ms": 0,
+        "one_way_excess": {
+          "n": 180000,
+          "p50_ms": 2.128021,
+          "p90_ms": 2.943973,
+          "p99_ms": 6.400161,
+          "max_ms": 21.111111,
+          "over_50ms_pct": 0.0
+        },
+        "silent_gaps_over_80ms": {
+          "count": 0,
+          "longest_ms": 25.5788,
+          "p50_ms": null
+        },
+        "sender_errors": 0
+      },
+      "up_request": {
+        "direction": "up",
+        "period_ms": 40.0,
+        "fragments": 5,
+        "datagram_bytes": 1133,
+        "sent": 112500,
+        "datagram_loss_pct": 0.0,
+        "periods": 22500,
+        "period_loss_pct": 0.0,
+        "loss_bursts": 0,
+        "single_period_losses": 0,
+        "longest_loss_burst_periods": 0,
+        "longest_loss_burst_ms": 0,
+        "one_way_excess": {
+          "n": 112500,
+          "p50_ms": 0.946292,
+          "p90_ms": 1.733618,
+          "p99_ms": 4.75944,
+          "max_ms": 21.145495,
+          "over_50ms_pct": 0.0
+        },
+        "silent_gaps_over_80ms": {
+          "count": 0,
+          "longest_ms": 58.860766,
+          "p50_ms": null
+        },
+        "sender_errors": 0,
+        "burst_complete_excess": {
+          "n": 22500,
+          "p50_ms": 1.003235,
+          "p90_ms": 1.936618,
+          "p99_ms": 4.972432,
+          "max_ms": 21.145495,
+          "over_50ms_pct": 0.0
+        }
+      },
+      "down_reply": {
+        "direction": "down",
+        "period_ms": 40.0,
+        "fragments": 1,
+        "datagram_bytes": 1230,
+        "sent": 22500,
+        "datagram_loss_pct": 0.0,
+        "periods": 22500,
+        "period_loss_pct": 0.0,
+        "loss_bursts": 0,
+        "single_period_losses": 0,
+        "longest_loss_burst_periods": 0,
+        "longest_loss_burst_ms": 0,
+        "one_way_excess": {
+          "n": 22500,
+          "p50_ms": 2.194583,
+          "p90_ms": 3.185066,
+          "p99_ms": 7.437889,
+          "max_ms": 19.272048,
+          "over_50ms_pct": 0.0
+        },
+        "silent_gaps_over_80ms": {
+          "count": 0,
+          "longest_ms": 57.2083,
+          "p50_ms": null
+        },
+        "sender_errors": 0
+      }
+    },
+    "silence_both_directions": {
+      "threshold_ms": 80,
+      "uplink_only_gaps": 0,
+      "downlink_only_gaps": 0,
+      "both_directions_gaps": 0,
+      "both_longest_ms": null
+    }
+  },
+  "phase_b": {
+    "flows": {
+      "up_small": {
+        "direction": "up",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 60400,
+        "datagram_loss_pct": 0.0,
+        "periods": 60400,
+        "period_loss_pct": 0.0,
+        "loss_bursts": 0,
+        "single_period_losses": 0,
+        "longest_loss_burst_periods": 0,
+        "longest_loss_burst_ms": 0,
+        "one_way_excess": {
+          "n": 60400,
+          "p50_ms": 1.095533,
+          "p90_ms": 2.026543,
+          "p99_ms": 5.045235,
+          "max_ms": 88.573797,
+          "over_50ms_pct": 0.016556291390728478
+        },
+        "silent_gaps_over_80ms": {
+          "count": 7,
+          "longest_ms": 291.186792,
+          "p50_ms": 152.807835
+        },
+        "sender_errors": 0
+      },
+      "down_small": {
+        "direction": "down",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 60400,
+        "datagram_loss_pct": 0.0,
+        "periods": 60400,
+        "period_loss_pct": 0.0,
+        "loss_bursts": 0,
+        "single_period_losses": 0,
+        "longest_loss_burst_periods": 0,
+        "longest_loss_burst_ms": 0,
+        "one_way_excess": {
+          "n": 60400,
+          "p50_ms": 2.233018,
+          "p90_ms": 3.145081,
+          "p99_ms": 8.827553,
+          "max_ms": 286.414622,
+          "over_50ms_pct": 0.2814569536423841
+        },
+        "silent_gaps_over_80ms": {
+          "count": 7,
+          "longest_ms": 289.3407,
+          "p50_ms": 150.3597
+        },
+        "sender_errors": 0
+      }
+    },
+    "silence_both_directions": {
+      "threshold_ms": 80,
+      "uplink_only_gaps": 7,
+      "downlink_only_gaps": 7,
+      "both_directions_gaps": 0,
+      "both_longest_ms": null
+    }
+  },
+  "phase_b_quic": {
+    "or": {
+      "requests": 7478,
+      "states": {
+        "answered": 7474,
+        "busy": 4
+      },
+      "answered_latency_p50_ms": 39.65190005302429,
+      "answered_latency_p95_ms": 43.05640006065369,
+      "answered_latency_p99_ms": 47.94950032234192,
+      "answered_latency_max_ms": 312.5631000995636,
+      "adopted": 7474,
+      "adopted_latency_p50_ms": 39.65190005302429,
+      "adopted_latency_p95_ms": 43.05640006065369
+    },
+    "isr": {
+      "requests": 7477,
+      "states": {
+        "answered": 7460,
+        "cancelled:upload_stuck": 10,
+        "busy": 3,
+        "cancelled:expired": 4
+      },
+      "answered_latency_p50_ms": 38.84920001029968,
+      "answered_latency_p95_ms": 41.56069993972778,
+      "answered_latency_p99_ms": 45.76830005645752,
+      "answered_latency_max_ms": 327.6267001628876,
+      "adopted": 7460,
+      "adopted_latency_p50_ms": 38.84920001029968,
+      "adopted_latency_p95_ms": 41.56069993972778
+    }
+  }
+}
