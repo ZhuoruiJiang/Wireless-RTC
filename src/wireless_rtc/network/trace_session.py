@@ -71,6 +71,17 @@ WARMUP_S = 10
 PROBE_LEAD_S = 3
 
 
+def keep_awake(on):
+    """Ask Windows not to sleep while recording (on battery the default idle sleep
+    can be 5 minutes). Same mechanism a video player uses; released at the end.
+    Closing the lid still sleeps the laptop."""
+    if platform.system() != "Windows":
+        return
+    import ctypes
+    ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+    ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if on else 0))
+
+
 def warm_up(server, udp_port, folder, seconds=WARMUP_S):
     """Probe traffic before a phase. After a quiet period (e.g. the environment
     snapshot) the Wi-Fi adapter delivered packets in ~80 ms clumps for several
@@ -106,6 +117,7 @@ def run_trace_session(server, output, *, udp_port=47000, quic_port=4433, ssh_tar
     save = lambda: (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     save()
     started = time.time()
+    keep_awake(True)
     if snapshots:
         print("Snapshot before measurement (about 30 s)...", flush=True)
         before = environment_snapshot()
@@ -207,6 +219,7 @@ def run_trace_session(server, output, *, udp_port=47000, quic_port=4433, ssh_tar
         (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
         print_summary(summary)
         print(f"Saved: {output.resolve()}", flush=True)
+        keep_awake(False)
     return output
 
 
