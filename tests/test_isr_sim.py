@@ -87,6 +87,16 @@ class RunEpisodeTest(unittest.TestCase):
         # with history, the first prediction is the measured ~35 ms (2 ticks), not the 60 ms default (3 ticks)
         self.assertEqual(warm["d_errors"][0], cold["d_errors"][0] + 1)
 
+    def test_wasted_inferences_never_negative_with_warmup(self):
+        # Regression: warm-up inferences served while advancing to tick 0 were subtracted
+        # twice (they were already in the baseline counts), giving -1 on fast links.
+        from wireless_rtc.isr.sim_quic import PerfectLink
+        for mode in ("seq", "or", "is", "fis"):
+            for s_min in (1, 2):
+                r = toy_episode(PerfectLink(5.0), mode, s_min=s_min, warmup_ms=1000.0)
+                self.assertGreaterEqual(r["wasted_inferences"], 0, (mode, s_min))
+                self.assertGreaterEqual(r["inferences"], r["switches"] + r["backup_switches"], (mode, s_min))
+
     def test_newest_adoption_uses_replies_built_on_older_chunks(self):
         from wireless_rtc.isr.sim_quic import PerfectLink
         newest = toy_episode(PerfectLink(12.5), "or", s_min=1, adopt="newest")

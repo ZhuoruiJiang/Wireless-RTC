@@ -140,11 +140,14 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             sim_state["backup"] = None
         return True
 
-    late_warmup = [0]                           # warm-up requests served after the episode started
+    late_warmup = [0]                           # warm-up requests served after the episode statistics started
+    stats_started = [False]                     # set when the tick-0 baseline counts are taken
 
     def infer(payload):
         if payload is None:                     # warm-up request
-            late_warmup[0] += current["tick"] >= 0
+            # Count only warm-up inferences after the baseline snapshot: those served while
+            # advancing to tick 0 are already inside base_counts and must not be subtracted again.
+            late_warmup[0] += stats_started[0]
             return None, REPLY_BYTES
         obs, previous, d, end, tick = payload
         return policy(obs, previous, d, end, tick), REPLY_BYTES
@@ -183,6 +186,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             send = tick >= last_sent + s_min
         if tick == 0:                          # episode starts: statistics from here on
             base_counts, base_transport = dict(ep.counts), ep.transport_stats()
+            stats_started[0] = True
         if send and tick < 0:                  # warm-up request: network only
             rid += 1
             flights[rid] = dict(sent=tick, base=None, d=0, warmup=True)
