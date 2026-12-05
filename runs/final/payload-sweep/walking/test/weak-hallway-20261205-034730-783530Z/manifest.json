@@ -84,7 +84,7 @@
   "cadence_duration_s": 240,
   "stream_duration_s": 360,
   "timeout": 10,
-  "notes": "hallway, same spot as midterm, stationary, on battery",
+  "notes": "hallway, walking during the whole session, on battery",
   "platform": "Windows-10-10.0.26200-SP0",
   "wifi": {
     "enabled": true,
@@ -93,7 +93,7 @@
   },
   "note": "Echo probes with random (incompressible) payloads emulate traffic sizes; no policy inference. Stream requests alternate over independent connections (one SSH process per port). Pingers are paused during the cadence phase.",
   "started_wall_time_ns": 1796442451958386500,
-  "setting": "weak",
+  "setting": "walking",
   "split": "test",
   "config": {
     "command": "payload-sweep",
@@ -172,5 +172,14 @@
       }
     ]
   },
-  "ended_wall_time_ns": 1796443389742452100
+  "ended_wall_time_ns": 1796443389742452100,
+  "relabel": {
+    "date": "2026-12-05",
+    "previous": {
+      "setting": "weak",
+      "notes": "hallway, same spot as midterm, stationary, on battery"
+    },
+    "previous_path": "runs/final/payload-sweep/weak/test/weak-hallway-20261205-034730-783530Z",
+    "reason": "The session was recorded while walking the whole time, not stationary; the original notes and setting were wrong. config.* keeps the command as it was run."
+  }
 }
