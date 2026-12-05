@@ -1,0 +1,245 @@
+[
+  {
+    "run": "runs\\final\\packet-trace\\strong\\test\\strong-desk-phaseb-20261205-073920-210567Z",
+    "label": "SIMULATED vs live (live = real measurement)",
+    "trace": {
+      "up": {
+        "probes": 61000,
+        "loss_pct": 0.0,
+        "p50_ms": 11.944149567077815,
+        "p99_ms": 15.6748725348441,
+        "max_ms": 29.563678705518125
+      },
+      "down": {
+        "probes": 60999,
+        "loss_pct": 0.0,
+        "p50_ms": 13.081173200862944,
+        "p99_ms": 17.54367800459957,
+        "max_ms": 32.661088261664034
+      },
+      "base_rtt_ms": {
+        "min": 21.605686,
+        "p50": 21.994722,
+        "max": 22.689413
+      },
+      "clock_drift_ppm": -21.99481070564516,
+      "duration_s": 304.9935055
+    },
+    "live_start_offset_ms": 3333.1391,
+    "modes": {
+      "or": {
+        "live": {
+          "requests": 7500,
+          "states": {
+            "answered": 7500
+          },
+          "adopted": 7500,
+          "adopted_within_160ms": 7500,
+          "adopted_later_than_1s": 0,
+          "adopted_p50_ms": 42.309,
+          "adopted_p95_ms": 45.893
+        },
+        "simulated": {
+          "requests": 7500,
+          "states": {
+            "answered": 7500
+          },
+          "adopted": 7500,
+          "adopted_within_160ms": 7500,
+          "adopted_later_than_1s": 0,
+          "adopted_p50_ms": 39.874707326915086,
+          "adopted_p95_ms": 41.230234772665426,
+          "transport": {
+            "datagrams_up": 45012,
+            "datagrams_down": 22510,
+            "dropped_up": 0,
+            "dropped_down": 0,
+            "bytes_up": 44051963,
+            "bytes_down": 10014850
+          },
+          "counts": {
+            "requests": 7500,
+            "server_accept": 7500,
+            "inferences": 7500,
+            "adopted": 7500
+          }
+        }
+      },
+      "isr": {
+        "live": {
+          "requests": 7500,
+          "states": {
+            "answered": 7500
+          },
+          "adopted": 7500,
+          "adopted_within_160ms": 7500,
+          "adopted_later_than_1s": 0,
+          "adopted_p50_ms": 41.168,
+          "adopted_p95_ms": 43.639
+        },
+        "simulated": {
+          "requests": 7500,
+          "states": {
+            "answered": 7500
+          },
+          "adopted": 7500,
+          "adopted_within_160ms": 7500,
+          "adopted_later_than_1s": 0,
+          "adopted_p50_ms": 39.85829913726775,
+          "adopted_p95_ms": 41.23251408128999,
+          "transport": {
+            "datagrams_up": 45119,
+            "datagrams_down": 22628,
+            "dropped_up": 0,
+            "dropped_down": 0,
+            "bytes_up": 44037193,
+            "bytes_down": 10002464
+          },
+          "counts": {
+            "requests": 7500,
+            "server_accept": 7500,
+            "inferences": 7500,
+            "adopted": 7500,
+            "server_reply_reset": 69
+          }
+        }
+      }
+    }
+  },
+  {
+    "run": "runs\\final\\packet-trace\\walking\\test\\hallway-20261205-153003-504847Z",
+    "label": "SIMULATED vs live (live = real measurement)",
+    "trace": {
+      "up": {
+        "probes": 59398,
+        "loss_pct": 22.26000875450352,
+        "p50_ms": 51.87053133975649,
+        "p99_ms": 647.8929035477229,
+        "max_ms": 1047.722587974708
+      },
+      "down": {
+        "probes": 61000,
+        "loss_pct": 24.522950819672133,
+        "p50_ms": 50.740961554263116,
+        "p99_ms": 1067.0055836736617,
+        "max_ms": 1521.8175020803328
+      },
+      "base_rtt_ms": {
+        "min": 25.587453,
+        "p50": 26.190838,
+        "max": 71.018585
+      },
+      "clock_drift_ppm": -27.25248476875642,
+      "duration_s": 304.99499846099997
+    },
+    "live_start_offset_ms": 3206.211,
+    "modes": {
+      "or": {
+        "live": {
+          "requests": 7500,
+          "states": {
+            "answered": 2983,
+            "busy": 2192,
+            "live": 2325
+          },
+          "adopted": 2983,
+          "adopted_within_160ms": 1532,
+          "adopted_later_than_1s": 351,
+          "adopted_p50_ms": 157.4,
+          "adopted_p95_ms": 7435.931
+        },
+        "simulated": {
+          "requests": 7500,
+          "states": {
+            "answered": 3059,
+            "busy": 2680,
+            "live": 1761
+          },
+          "adopted": 3059,
+          "adopted_within_160ms": 1568,
+          "adopted_later_than_1s": 268,
+          "adopted_p50_ms": 157.24461747999885,
+          "adopted_p95_ms": 3091.04081275886,
+          "transport": {
+            "datagrams_up": 31759,
+            "datagrams_down": 13486,
+            "dropped_up": 453,
+            "dropped_down": 177,
+            "bytes_up": 34137184,
+            "bytes_down": 4475318
+          },
+          "counts": {
+            "requests": 7500,
+            "server_accept": 3059,
+            "inferences": 3059,
+            "adopted": 3059,
+            "server_busy": 2680,
+            "busy": 2680
+          }
+        }
+      },
+      "isr": {
+        "live": {
+          "requests": 7500,
+          "states": {
+            "cancelled:expired": 4959,
+            "busy": 997,
+            "answered": 1494,
+            "cancelled:upload_stuck": 39,
+            "cancelled:superseded": 6,
+            "server_cancelled:stale_at_server": 1,
+            "live": 4
+          },
+          "adopted": 1494,
+          "adopted_within_160ms": 1490,
+          "adopted_later_than_1s": 0,
+          "adopted_p50_ms": 49.81,
+          "adopted_p95_ms": 155.194
+        },
+        "simulated": {
+          "requests": 7500,
+          "states": {
+            "cancelled:upload_stuck": 25,
+            "cancelled:expired": 4703,
+            "busy": 1098,
+            "answered": 1665,
+            "cancelled:superseded": 5,
+            "live": 4
+          },
+          "adopted": 1665,
+          "adopted_within_160ms": 1665,
+          "adopted_later_than_1s": 0,
+          "adopted_p50_ms": 51.24530824017711,
+          "adopted_p95_ms": 153.074449044012,
+          "transport": {
+            "datagrams_up": 30211,
+            "datagrams_down": 13341,
+            "dropped_up": 624,
+            "dropped_down": 175,
+            "bytes_up": 29446526,
+            "bytes_down": 4157269
+          },
+          "counts": {
+            "requests": 7500,
+            "cancelled_upload_stuck": 25,
+            "server_accept": 2954,
+            "inferences": 2954,
+            "server_busy": 1889,
+            "reply_after_cancel": 1944,
+            "cancelled_expired": 4703,
+            "server_reply_reset": 1869,
+            "server_upload_stuck": 1,
+            "server_reply_skipped": 63,
+            "server_expired": 2469,
+            "busy": 1098,
+            "adopted": 1665,
+            "cancelled_superseded": 5,
+            "server_stale": 11,
+            "server_stale_at_server": 11,
+            "server_superseded": 23
+          }
+        }
+      }
+    }
+  }
+]
