@@ -1,0 +1,103 @@
+import csv
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+try:
+    import aioquic  # noqa: F401
+    HAVE_AIOQUIC = True
+except ImportError:
+    HAVE_AIOQUIC = False
+
+
+class OutageLink:
+    """12.5 ms one way, everything lost during [start, end) of every period."""
+
+    def __init__(self, period_ms=2000.0, start_ms=500.0, end_ms=900.0, one_way_ms=12.5):
+        self.period, self.start, self.end, self.one_way = period_ms, start_ms, end_ms, one_way_ms
+
+    def fate(self, direction, t_ms):
+        return None if self.start <= t_ms % self.period < self.end else self.one_way
+
+
+def toy_episode(link, mode, max_steps=150, **kw):
+    from wireless_rtc.isr.sim_run import run_episode
+    horizon = 8
+
+    def policy(observation, previous, d, end, tick):
+        return [[float(tick)]] * horizon
+
+    def step(state, action):
+        return [state + 1.0], state + 1, False, state + 1 >= max_steps
+
+    return run_episode(link, mode, policy, step, [0.0], 0, [[0.0]] * horizon, 1000.0, max_steps, **kw)
+
+
+@unittest.skipUnless(HAVE_AIOQUIC, "aioquic not installed (pip install -e .[isr])")
+class RunEpisodeTest(unittest.TestCase):
+    def test_clean_link_never_stalls(self):
+        from wireless_rtc.isr.sim_quic import PerfectLink
+        for mode in ("b0", "or", "isr_a", "isr"):
+            r = toy_episode(PerfectLink(12.5), mode)
+            self.assertEqual(r["steps"], 150, mode)
+            self.assertEqual(r["stall_ticks"], 0, mode)
+            self.assertGreater(r["switches"], 30, mode)
+            self.assertEqual(r["server_busy"], 0, mode)
+
+    def test_b0_keeps_one_request_in_flight(self):
+        from wireless_rtc.isr.sim_quic import PerfectLink
+        r_b0 = toy_episode(PerfectLink(30.0), "b0")
+        r_or = toy_episode(PerfectLink(30.0), "or")
+        self.assertLess(r_b0["requests"], r_or["requests"])   # 70 ms round trip > 40 ms interval
+
+    def test_outages_stall_and_isr_cancels(self):
+        results = {m: toy_episode(OutageLink(), m, max_steps=300) for m in ("or", "isr")}
+        for mode, r in results.items():
+            self.assertGreater(r["stall_ticks"], 0, mode)
+        isr_cancelled = sum(n for k, n in results["isr"]["request_states"].items() if k.startswith("cancelled"))
+        or_cancelled = sum(n for k, n in results["or"]["request_states"].items() if k.startswith("cancelled"))
+        self.assertGreater(isr_cancelled, 0)
+        self.assertEqual(or_cancelled, 0)
+
+    def test_fixed_prediction(self):
+        from wireless_rtc.isr.sim_quic import PerfectLink
+        r = toy_episode(PerfectLink(12.5), "isr", predictor_spec=dict(fixed_steps=3))
+        self.assertTrue(all(e <= 0 for e in r["d_errors"]))   # replies arrive within 2 ticks < 3
+
+
+@unittest.skipUnless(HAVE_AIOQUIC, "aioquic not installed (pip install -e .[isr])")
+class TraceLinkTest(unittest.TestCase):
+    def test_fifo_and_loss_from_recorded_probes(self):
+        from wireless_rtc.isr.trace_link import TraceLink
+        root = Path(tempfile.mkdtemp())
+        try:
+            # 4 s of probes; uplink probe 100 lost; downlink delayed by 300 ms around 2 s;
+            # server clock 500 ms ahead of the laptop
+            fields = ["flow", "seq", "fragment", "send_ns", "recv_ns", "excess_ms", "note"]
+            for name, flow, sign, offset in (("up", "1", 1, 0.0), ("down", "2", -1, 2.5)):
+                with open(root / f"packets_{name}.csv", "w", newline="") as f:
+                    w = csv.writer(f)
+                    w.writerow(fields)
+                    for i in range(800):
+                        send = int((1e12 + (offset + i * 5) * 1e6) + (0 if name == "up" else 500e6))
+                        delay = 12e6 + (300e6 if name == "down" and 380 <= i < 420 else 0)
+                        recv = send + delay + sign * 500e6
+                        lost = name == "up" and i == 100
+                        w.writerow([flow, i, 0, send, "" if lost else int(recv), "", ""])
+            link = TraceLink(root)
+            self.assertIsNone(link.fate("up", 500.0))
+            self.assertAlmostEqual(link.fate("up", 502.0), 3.0 + 12.0, places=3)
+            # each direction's time axis starts at its own first probe
+            self.assertAlmostEqual(link.fate("down", 1000.0), 12.0, places=3)
+            self.assertAlmostEqual(link.fate("down", 1002.5), 2.5 + 12.0, places=3)
+            # the clock offset is removed exactly, so delays equal the recorded ones
+            self.assertAlmostEqual(link.delays["down"][380], 312.0, places=3)
+            self.assertAlmostEqual(link.delays["down"][420], 12.0, places=3)
+            self.assertIsNotNone(link.fate("down", 1950.0))
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

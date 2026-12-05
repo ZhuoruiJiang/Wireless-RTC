@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "label": "SIMULATED trace-driven QUIC replay; not live Wi-Fi",
+  "base_dir": "..",
+  "traces": {
+    "strong": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+    "walking": "runs/final/packet-trace/walking/test/hallway-20261205-153003-504847Z/phase_a"
+  },
+  "tasks": ["catcher_v3", "hard_lunar_lander", "mjc_walker"],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": 100,
+  "control_ms": 20,
+  "service_ms": 10,
+  "offset_stride_s": 7.919,
+  "methods": {
+    "B0": {"mode": "b0", "s_min": 2},
+    "OR": {"mode": "or", "s_min": 2},
+    "ISR_A": {"mode": "isr_a", "s_min": 2},
+    "ISR": {"mode": "isr", "s_min": 2},
+    "B0_fixed_d2": {"mode": "b0", "s_min": 2, "predictor": {"fixed_steps": 2}},
+    "OR_fixed_d2": {"mode": "or", "s_min": 2, "predictor": {"fixed_steps": 2}},
+    "ISR_A_fixed_d2": {"mode": "isr_a", "s_min": 2, "predictor": {"fixed_steps": 2}},
+    "ISR_fixed_d2": {"mode": "isr", "s_min": 2, "predictor": {"fixed_steps": 2}}
+  }
+}

@@ -1,0 +1,401 @@
+"""Trace-driven RTC experiments: B0, OR, ISR-A and ISR over recorded Wi-Fi.
+
+SIMULATED. The Kinetix physics and the policy run locally; requests and replies
+travel as real QUIC (aioquic) between a client and a server endpoint in logical
+time, and every datagram is dropped or delayed as the recorded packet trace says
+(isr.trace_link). Results are labelled as simulated and must never be reported as
+live Wi-Fi rollouts. See docs/isr_design.md for the methods.
+
+Control loop (same conventions as trace_replay / client.live): 20 ms ticks, chunks
+of H actions keep their observation-tick origin; a reply that arrives in
+(t_{k-1}, t_k] is usable at tick k from index k - origin; it is applied only if its
+guidance prefix was built on the chunk executing then ("inconsistent" otherwise)
+and if it has not expired; an exhausted buffer executes the zero action while
+physics advances (a stall tick).
+
+Run:  python -m wireless_rtc.isr.sim_run --config configs/isr_sim.json --tag pilot
+"""
+import argparse
+import csv
+import hashlib
+import json
+import math
+from pathlib import Path
+import time
+
+from wireless_rtc.client.schedule import delay_steps
+from wireless_rtc.isr.sim_endpoints import SimEndpoints
+from wireless_rtc.isr.trace_link import TraceLink
+from wireless_rtc.run_paths import add_output_arguments, resolve_output
+from wireless_rtc.tasks import TASKS, task_checkpoint
+
+LABEL = "SIMULATED trace-driven QUIC replay (logical time, local policy); not a live Wi-Fi rollout"
+REQUEST_BYTES, REPLY_BYTES = 5664, 1230
+METHOD_MODES = ("b0", "or", "isr_a", "isr")
+
+
+class Predictor:
+    """Delay prediction for the guidance prefix (docs/isr_design.md 5.1): rolling
+    quantile over the last `window` non-busy requests, answered ones with their
+    measured delay, unanswered ones with their elapsed time as a lower bound.
+    `fixed_steps` replaces it with a constant (ablation 5.4)."""
+
+    def __init__(self, window=8, q=0.5, initial_ms=60.0, fixed_steps=None):
+        self.window, self.q, self.initial, self.fixed = window, q, initial_ms, fixed_steps
+        self.order = []
+
+    def sent(self, request_id):
+        self.order.append(request_id)
+
+    def steps(self, book, now_ms, control_ms):
+        if self.fixed is not None:
+            return self.fixed
+        values = []
+        for rid in reversed(self.order):
+            r = book.requests[rid]
+            if r.state == "busy":
+                continue
+            values.append((r.reply_ms if r.reply_ms is not None else now_ms) - r.sent_ms)
+            if len(values) == self.window:
+                break
+        if not values:
+            return delay_steps(self.initial, control_ms)
+        values.sort()
+        return delay_steps(values[min(len(values) - 1, int(self.q * len(values)))], control_ms)
+
+
+def run_episode(link, method, policy, step, observation, state, initial_actions, start_ms, max_steps,
+                control_ms=20.0, service_ms=10.0, s_min=2, predictor_spec=None, action_ranges=None,
+                loss_timeout_ticks=None):
+    """One episode. policy(observation, previous, d, end, tick) -> chunk; step(state, action) ->
+    (observation, state, success, done). Returns a result dict."""
+    mode = method
+    horizon, action_dim = len(initial_actions), len(initial_actions[0])
+    zero = [0.] * action_dim
+    loss_timeout_ticks = loss_timeout_ticks or 4 * horizon
+    flights = {}
+    current = dict(tick=0)
+    sim_state = dict(chunk=initial_actions, origin=0, backup=None)   # backup: (chunk, sent tick, d)
+    counts = dict(switches=0, backup_switches=0, inconsistent=0, expired_on_arrival=0,
+                  mismatched_switches=0, b0_timeouts=0)
+    d_errors = []
+
+    def switch(chunk, sent, d):
+        age = current["tick"] - sent
+        sim_state["chunk"], sim_state["origin"] = chunk, sent
+        counts["mismatched_switches"] += age > d
+        d_errors.append(age - d)
+
+    def on_reply(rid, tick, kind, result, now_ms):
+        """Adoption (handoff rules): a reply whose guidance prefix was built on the
+        executing chunk switches at once; an unexpired reply built on another chunk
+        is kept as a backup (newest wins) and used only if the executing chunk runs out."""
+        if kind == "busy":
+            return False
+        flight = flights[rid]
+        age = current["tick"] - flight["sent"]
+        if age >= horizon:
+            counts["expired_on_arrival"] += 1
+            return False
+        if flight["base"] != sim_state["origin"]:
+            counts["inconsistent"] += 1
+            backup = sim_state["backup"]
+            if backup is None or flight["sent"] > backup[1]:
+                sim_state["backup"] = (result, flight["sent"], flight["d"])
+            return False
+        switch(result, flight["sent"], flight["d"])
+        counts["switches"] += 1
+        backup = sim_state["backup"]
+        if backup is not None and backup[1] <= flight["sent"]:
+            sim_state["backup"] = None
+        return True
+
+    def infer(payload):
+        obs, previous, d, end, tick = payload
+        return policy(obs, previous, d, end, tick), REPLY_BYTES
+
+    ep = SimEndpoints(link, mode, infer=infer, on_reply=on_reply, service_ms=service_ms, horizon=horizon,
+                      start_ms=start_ms, control_ms=control_ms)
+    predictor = Predictor(**(predictor_spec or {}))
+    age_hist = [0] * (horizon + 1)      # index = observation age at execution; last = stall
+    jumps = []
+    previous_action, previous_empty, previous_origin = None, True, None
+    last_sent, rid, solved, tick = -10**9, 0, False, 0
+    while tick < max_steps:
+        t = start_ms + tick * control_ms
+        current["tick"] = tick
+        ep.advance(t)                          # replies arriving by this tick boundary
+        ep.tick(tick)                          # ISR: cancel expired requests
+        backup = sim_state["backup"]
+        if backup is not None and tick - backup[1] >= horizon:
+            sim_state["backup"] = backup = None
+        if backup is not None and tick - sim_state["origin"] >= horizon and backup[1] > sim_state["origin"]:
+            switch(backup[0], backup[1], backup[2])   # executing chunk exhausted: fill with the backup
+            counts["backup_switches"] += 1
+            sim_state["backup"] = None
+        chunk, origin = sim_state["chunk"], sim_state["origin"]
+        offset = tick - origin
+        runway = max(0, horizon - offset)
+        if mode == "b0":
+            for r in ep.book.live():
+                if tick - flights[r.request_id]["sent"] > loss_timeout_ticks:
+                    r.state, r.reason = "lost", "b0_timeout"
+                    counts["b0_timeouts"] += 1
+            send = not ep.book.live() and tick >= last_sent + s_min
+        else:
+            send = tick >= last_sent + s_min
+        if send:
+            raw_d = predictor.steps(ep.book, t, control_ms)
+            d = min(raw_d, runway)
+            previous = chunk[offset:] + [zero] * (horizon - runway) if runway else [zero] * horizon
+            rid += 1
+            flights[rid] = dict(sent=tick, base=origin, d=d)
+            predictor.sent(rid)
+            ep.send(rid, tick, (observation, previous, d, runway, tick), REQUEST_BYTES)
+            last_sent = tick
+        empty = not 0 <= offset < horizon
+        action = zero if empty else list(chunk[offset])
+        age_hist[horizon if empty else offset] += 1
+        switched = previous_action is not None and not previous_empty and not empty and previous_origin != origin
+        if switched and action_ranges is not None:
+            parts = [(a - b) / span for a, b, span in zip(action, previous_action, action_ranges) if span > 0]
+            if parts:
+                jumps.append(math.sqrt(sum(x * x for x in parts)))
+        observation, state, success, done = step(state, action)
+        solved = solved or success
+        previous_action, previous_empty, previous_origin = action, empty, origin
+        tick += 1
+        if done:
+            break
+    states = {}
+    for r in ep.book.requests.values():
+        key = r.state + (f":{r.reason}" if r.reason else "")
+        states[key] = states.get(key, 0) + 1
+    return dict(success=bool(solved), steps=tick, stall_ticks=age_hist[horizon], age_hist=age_hist,
+                requests=rid, inferences=ep.counts.get("inferences", 0),
+                wasted_inferences=ep.counts.get("inferences", 0) - counts["switches"] - counts["backup_switches"],
+                server_busy=ep.counts.get("server_busy", 0), server_stale=ep.counts.get("server_stale", 0),
+                request_states=states, d_errors=d_errors, jumps=jumps, **counts, **ep.transport_stats())
+
+
+# ------------------------------------------------------------------ experiment
+
+def episode_offsets(duration_ms, episodes, episode_ms, stride_ms):
+    span = duration_ms - episode_ms
+    if span <= 0:
+        raise ValueError("Trace is shorter than one episode")
+    return [(e * stride_ms) % span for e in range(episodes)]
+
+
+def validate_config(config):
+    for key in ("traces", "tasks", "checkpoint_dir", "seed", "episodes", "methods"):
+        if key not in config:
+            raise ValueError(f"Missing config key: {key}")
+    if any(t not in TASKS for t in config["tasks"]):
+        raise ValueError("Unknown task in config")
+    for name, spec in config["methods"].items():
+        if spec.get("mode") not in METHOD_MODES:
+            raise ValueError(f"Method {name}: mode must be one of {METHOD_MODES}")
+
+
+def _sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+ROW_JSON = ("age_hist", "request_states", "d_errors", "jumps")
+
+
+def write_rows(path, rows):
+    if not rows:
+        return
+    out = [{k: (json.dumps(v) if k in ROW_JSON else v) for k, v in r.items()} for r in rows]
+    with Path(path).open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(out[0]))
+        w.writeheader()
+        w.writerows(out)
+
+
+def summarize(rows):
+    groups = {}
+    for r in rows:
+        groups.setdefault((r["trace"], r["method"], r["task"]), []).append(r)
+    out = []
+    for (trace, method, task), items in sorted(groups.items()):
+        ticks = sum(r["steps"] for r in items)
+        hist = [sum(r["age_hist"][i] for r in items) for i in range(len(items[0]["age_hist"]))]
+        executed = sum(hist[:-1])
+        ages = [i for i, n in enumerate(hist[:-1]) for _ in range(n)]
+        q = lambda v, p: v[min(len(v) - 1, int(p * len(v)))] if v else None
+        d_err = sorted(e for r in items for e in r["d_errors"])
+        out.append(dict(
+            trace=trace, method=method, task=task, episodes=len(items),
+            successes=sum(r["success"] for r in items), solve_rate=sum(r["success"] for r in items) / len(items),
+            stall_pct=100 * sum(r["stall_ticks"] for r in items) / ticks,
+            age_mean_ticks=sum(ages) / executed if executed else None,
+            age_p95_ticks=q(ages, .95), age_p99_ticks=q(ages, .99),
+            requests_per_s=sum(r["requests"] for r in items) / (ticks * 0.02),
+            busy_pct=100 * sum(r["server_busy"] for r in items) / max(1, sum(r["requests"] for r in items)),
+            wasted_inference_pct=100 * sum(r["wasted_inferences"] for r in items) / max(1, sum(r["inferences"] for r in items)),
+            inconsistent=sum(r["inconsistent"] for r in items),
+            backup_switches=sum(r["backup_switches"] for r in items),
+            switches=sum(r["switches"] for r in items),
+            d_underestimate_pct=100 * sum(1 for e in d_err if e > 0) / max(1, len(d_err)),
+            d_error_mean_ticks=sum(d_err) / len(d_err) if d_err else None,
+            bytes_up_per_s=sum(r["bytes_up"] for r in items) / (ticks * 0.02)))
+    return out
+
+
+def run(config, config_path, output):
+    validate_config(config)
+    from wireless_rtc.simulation.kinetix import KinetixPolicy
+    base = (Path(config_path).parent / config.get("base_dir", ".")).resolve()
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    links = {name: TraceLink(base / path) for name, path in config["traces"].items()}
+    manifest = dict(kind="isr_trace_simulation", label=LABEL, config=config, status="running",
+                    traces={name: dict(path=path, stats=links[name].stats(),
+                                       sha256_up=_sha256(base / path / "packets_up.csv"),
+                                       sha256_down=_sha256(base / path / "packets_down.csv"))
+                            for name, path in config["traces"].items()})
+    save = lambda: (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    save()
+    control_ms = config.get("control_ms", 20.0)
+    rows, started = [], time.time()
+    try:
+        for task in config["tasks"]:
+            backend = KinetixPolicy(str(task_checkpoint(base / config["checkpoint_dir"], task)), TASKS[task], config["seed"])
+            jax, jnp, np = backend.jax, backend.jnp, backend.np
+            space = backend.env.action_space(backend.params)
+            action_ranges = np.asarray(space.high - space.low).tolist()
+            max_steps = int(backend.params.max_timesteps)
+            manifest.setdefault("tasks", {})[task] = dict(checkpoint_sha256=backend.checkpoint_sha256,
+                                                         horizon=backend.horizon, max_steps=max_steps)
+            save()
+            for trace_name, link in links.items():
+                offsets = episode_offsets(link.duration_ms, config["episodes"], max_steps * control_ms + 2000,
+                                          config.get("offset_stride_s", 7.919) * 1000)
+                for method, spec in config["methods"].items():
+                    for episode in range(config["episodes"]):
+                        seed = (config["seed"] + episode) % 2**32
+                        key = jax.random.key(seed)
+                        obs, state = backend.reset(key)
+                        initial = backend.initialize(dict(observation=np.asarray(obs).tolist(), seed=seed))
+                        env_key = jax.random.fold_in(key, 1)
+                        infer_key = jax.random.fold_in(key, 2)
+
+                        def policy(observation, previous, d, end, tick):
+                            # same observation tick -> same sampling key for every method
+                            backend.rng = jax.random.fold_in(infer_key, tick)
+                            return backend.infer(dict(observation=observation, previous_actions=previous,
+                                                      predicted_steps=d, overlap_steps=end,
+                                                      observation_tick=tick, method="wireless_rtc"))["actions"]
+
+                        def step(state, action):
+                            nonlocal env_key
+                            env_key, step_key = jax.random.split(env_key)
+                            obs, state, reward, done, info = backend.step(step_key, state, jnp.asarray(action))
+                            return np.asarray(obs).tolist(), state, bool(info.get("success", reward > 0)), bool(done)
+
+                        result = run_episode(link, spec["mode"], policy, step, np.asarray(obs).tolist(), state,
+                                             initial["actions"], offsets[episode] + 1000.0, max_steps,
+                                             control_ms=control_ms, service_ms=config.get("service_ms", 10.0),
+                                             s_min=spec.get("s_min", 2), predictor_spec=spec.get("predictor"),
+                                             action_ranges=action_ranges)
+                        rows.append(dict(task=task, trace=trace_name, method=method, episode=episode, seed=seed,
+                                         trace_offset_ms=offsets[episode], **result))
+                    done = [r for r in rows if (r["task"], r["trace"], r["method"]) == (task, trace_name, method)]
+                    print(f"[{time.time() - started:7.0f}s] {task} {trace_name} {method}: "
+                          f"solve {sum(r['success'] for r in done)}/{len(done)}, "
+                          f"stall {100 * sum(r['stall_ticks'] for r in done) / sum(r['steps'] for r in done):.2f}%",
+                          flush=True)
+                    write_rows(output / "episodes.csv", rows)
+        summary = summarize(rows)
+        write_rows(output / "summary.csv", summary)
+        manifest["status"] = "completed"
+        return summary
+    except BaseException as exc:
+        manifest.update(status="interrupted" if isinstance(exc, KeyboardInterrupt) else "error",
+                        error=f"{type(exc).__name__}: {exc}")
+        raise
+    finally:
+        manifest["elapsed_s"] = time.time() - started
+        save()
+
+
+INT_FIELDS = ("episode", "seed", "steps", "stall_ticks", "requests", "inferences", "wasted_inferences",
+              "server_busy", "server_stale", "switches", "backup_switches", "inconsistent", "expired_on_arrival",
+              "mismatched_switches", "b0_timeouts", "datagrams_up", "datagrams_down", "dropped_up",
+              "dropped_down", "bytes_up", "bytes_down")
+
+
+def read_rows(run_dir):
+    rows = []
+    with (Path(run_dir) / "episodes.csv").open(newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            r = {k: (json.loads(v) if k in ROW_JSON else int(v) if k in INT_FIELDS else v) for k, v in r.items()}
+            r["success"] = r["success"] == "True"
+            rows.append(r)
+    return rows
+
+
+def merge(run_dirs, output):
+    """Summarise several completed runs (e.g. one process per task) together."""
+    rows, configs = [], []
+    for d in run_dirs:
+        m = json.loads((Path(d) / "manifest.json").read_text(encoding="utf-8"))
+        if m.get("status") != "completed":
+            raise ValueError(f"Run is not completed: {d}")
+        configs.append({k: v for k, v in m["config"].items() if k not in ("tasks", "methods", "traces")})
+        rows += read_rows(d)
+    if any(c != configs[0] for c in configs):
+        raise ValueError("Runs were made with different settings (seed, episodes, timing); not merged")
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    summary = summarize(rows)
+    write_rows(output / "summary.csv", summary)
+    (output / "manifest.json").write_text(json.dumps(dict(kind="isr_trace_simulation_merge", label=LABEL,
+                                                          runs=[str(Path(d)) for d in run_dirs]), indent=2),
+                                          encoding="utf-8")
+    return summary
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--config")
+    parser.add_argument("--merge", nargs="+", metavar="RUN_DIR", help="Summarise completed runs together")
+    parser.add_argument("--episodes", type=int)
+    parser.add_argument("--tasks", nargs="+")
+    parser.add_argument("--traces", nargs="+", help="Run only these configured traces")
+    parser.add_argument("--methods", nargs="+", help="Run only these configured methods")
+    add_output_arguments(parser)
+    args = parser.parse_args(argv)
+    args.command = "isr-sim"
+    if args.merge:
+        output = resolve_output(args)
+        print(f"Output: {output}", flush=True)
+        for row in merge(args.merge, output):
+            print(json.dumps(row), flush=True)
+        return
+    if not args.config:
+        parser.error("--config is required unless --merge is given")
+    config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    if args.episodes is not None:
+        config["episodes"] = args.episodes
+    for key, value in (("tasks", args.tasks), ("traces", args.traces), ("methods", args.methods)):
+        if value:
+            if isinstance(config[key], dict):
+                missing = [v for v in value if v not in config[key]]
+                config[key] = {k: v for k, v in config[key].items() if k in value}
+            else:
+                missing = [v for v in value if v not in config[key]]
+                config[key] = [v for v in config[key] if v in value]
+            if missing:
+                parser.error(f"--{key} not in config: {missing}")
+    output = resolve_output(args)
+    print(f"Output: {output}", flush=True)
+    for row in run(config, args.config, output):
+        print(json.dumps(row), flush=True)
+
+
+if __name__ == "__main__":
+    main()

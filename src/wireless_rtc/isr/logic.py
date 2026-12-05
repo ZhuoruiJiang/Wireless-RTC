@@ -12,7 +12,7 @@ Modes (docs/isr_design.md, section 6):
 """
 from dataclasses import dataclass, field
 
-MODES = ("or", "isr_a", "isr")
+MODES = ("b0", "or", "isr_a", "isr")   # b0: one request in flight, shared stream (scheduling in the caller)
 
 # QUIC application error codes used for RESET_STREAM / STOP_SENDING
 SUPERSEDED, EXPIRED, STALE_AT_SERVER, UPLOAD_STUCK = 0x1, 0x2, 0x3, 0x4
@@ -83,8 +83,12 @@ class ClientBook:
         if r is not None:
             r.upload_acked = True
 
-    def reply(self, request_id, now_ms, busy=False):
-        """A reply arrived. Returns (adopted, cancellations). Rules 3.1 and 3.4."""
+    def reply(self, request_id, now_ms, busy=False, usable=True):
+        """A reply arrived. Returns (adopted, cancellations). Rules 3.1 and 3.4.
+
+        usable=False: the control loop cannot execute this chunk (e.g. its guidance
+        prefix was built on a chunk that is no longer executing, or it expired);
+        it is recorded as answered but neither adopted nor allowed to supersede."""
         r = self.requests.get(request_id)
         if r is None or r.state not in ("live",):
             return False, []
@@ -94,8 +98,8 @@ class ClientBook:
             r.state = "busy"
             return False, []
         r.state = "answered"
-        if r.tick <= self.adopted_tick:
-            return False, []          # older than what is executing: never adopted
+        if r.tick <= self.adopted_tick or not usable:
+            return False, []          # older than what is executing, or unusable: never adopted
         r.adopted = True
         self.adopted_tick = r.tick
         out = []
