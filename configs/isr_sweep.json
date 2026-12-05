@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "label": "SIMULATED sweep on the strong trace: added delay, random loss, bursty loss; not live Wi-Fi",
+  "base_dir": "..",
+  "conditions": {
+    "delay0":  {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a"},
+    "delay15": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "extra_one_way_ms": 15},
+    "delay30": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "extra_one_way_ms": 30},
+    "delay45": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "extra_one_way_ms": 45},
+    "loss1":   {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.01},
+    "loss3":   {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.03},
+    "loss5":   {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.05},
+    "burst5":  {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.03, "burst": 5},
+    "burst20": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.03, "burst": 20}
+  },
+  "tasks": ["grasp_easy", "catapult", "cartpole_thrust", "hard_lunar_lander", "mjc_half_cheetah", "mjc_swimmer",
+            "mjc_walker", "h17_unicycle", "chain_lander", "catcher_v3", "trampoline", "car_launch"],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": "all",
+  "offset_stride_s": 15,
+  "warmup_s": 5,
+  "control_ms": 20,
+  "service_ms": 10,
+  "methods": {
+    "SEQ": {"mode": "seq", "s_min": 4},
+    "OR": {"mode": "or", "s_min": 4},
+    "IS": {"mode": "is", "s_min": 4},
+    "FIS": {"mode": "fis", "s_min": 4}
+  }
+}

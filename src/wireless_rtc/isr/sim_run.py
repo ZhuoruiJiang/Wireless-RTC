@@ -309,6 +309,35 @@ class RandomLossLink:
         return delay
 
 
+class BurstLossLink:
+    """A recorded trace plus bursty loss (Gilbert model, per datagram and direction):
+    in the bad state every datagram is lost. mean_burst is the mean number of
+    consecutive lost datagrams; the long-run loss rate is `loss`."""
+
+    def __init__(self, link, loss, mean_burst, seed):
+        import random
+        self.link = link
+        self.rng = random.Random(seed)
+        self.p_bg = 1.0 / mean_burst
+        self.p_gb = loss * self.p_bg / (1.0 - loss)
+        self.bad = {"up": False, "down": False}
+
+    def fate(self, direction, t_ms):
+        bad = self.bad[direction]
+        bad = (self.rng.random() >= self.p_bg) if bad else (self.rng.random() < self.p_gb)
+        self.bad[direction] = bad
+        delay = self.link.fate(direction, t_ms)
+        return None if (bad or delay is None) else delay
+
+
+def make_link(trace_link, cond, seed):
+    if cond.get("burst"):
+        return BurstLossLink(trace_link, cond["random_loss"], cond["burst"], seed)
+    if cond["random_loss"] > 0:
+        return RandomLossLink(trace_link, cond["random_loss"], seed)
+    return trace_link
+
+
 def hash_seed(*parts):
     """Deterministic 32-bit seed (Python's hash() of a str changes between processes)."""
     return int(hashlib.sha256(":".join(map(str, parts)).encode()).hexdigest()[:8], 16)
@@ -317,9 +346,11 @@ def hash_seed(*parts):
 def conditions_of(config):
     """{name: {"trace": path, "random_loss": p}}; a plain "traces" map means no added loss."""
     if "conditions" in config:
-        return {name: dict(trace=c["trace"], random_loss=c.get("random_loss", 0.0), methods=c.get("methods"))
+        return {name: dict(trace=c["trace"], random_loss=c.get("random_loss", 0.0), methods=c.get("methods"),
+                           burst=c.get("burst"), extra_one_way_ms=c.get("extra_one_way_ms", 0.0))
                 for name, c in config["conditions"].items()}
-    return {name: dict(trace=path, random_loss=0.0, methods=None) for name, path in config["traces"].items()}
+    return {name: dict(trace=path, random_loss=0.0, methods=None, burst=None, extra_one_way_ms=0.0)
+            for name, path in config["traces"].items()}
 
 
 def validate_config(config):
@@ -448,10 +479,12 @@ def run(config, config_path, output):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     conditions = conditions_of(config)
-    traces = {}
-    for c in conditions.values():
-        if c["trace"] not in traces:
-            traces[c["trace"]] = TraceLink(base / c["trace"])
+    traces, links = {}, {}
+    for name, c in conditions.items():
+        key = (c["trace"], c["extra_one_way_ms"])
+        if key not in links:
+            links[key] = TraceLink(base / c["trace"], extra_one_way_ms=c["extra_one_way_ms"])
+        traces.setdefault(c["trace"], links[key] if c["extra_one_way_ms"] == 0 else TraceLink(base / c["trace"]))
     service_ms = config.get("service_ms", 10.0)
     manifest = dict(kind="isr_trace_simulation", label=LABEL, config=config, status="running",
                     traces={path: dict(stats=link.stats(),
@@ -464,8 +497,8 @@ def run(config, config_path, output):
     save()
     control_ms = config.get("control_ms", 20.0)
     warmup_ms = config.get("warmup_s", 0.0) * 1000
-    reply_stats = ReplyStats({name: traces[c["trace"]].stats()["base_rtt_ms"]["p50"] + service_ms
-                              for name, c in conditions.items()})
+    reply_stats = ReplyStats({name: traces[c["trace"]].stats()["base_rtt_ms"]["p50"] + 2 * c["extra_one_way_ms"]
+                              + service_ms for name, c in conditions.items()})
     rows, started = [], time.time()
     try:
         for task in config["tasks"]:
@@ -478,7 +511,7 @@ def run(config, config_path, output):
                                                          horizon=backend.horizon, max_steps=max_steps)
             save()
             for trace_name, cond in conditions.items():
-                trace_link = traces[cond["trace"]]
+                trace_link = links[(cond["trace"], cond["extra_one_way_ms"])]
                 offsets = episode_offsets(trace_link.duration_ms, config["episodes"],
                                           max_steps * control_ms + 2000 + warmup_ms,
                                           config.get("offset_stride_s", 7.919) * 1000)
@@ -487,8 +520,7 @@ def run(config, config_path, output):
                         continue                          # this condition runs a subset of the methods
                     for episode in range(len(offsets)):
                         seed = (config["seed"] + episode) % 2**32
-                        link = (RandomLossLink(trace_link, cond["random_loss"], hash_seed(seed, trace_name))
-                                if cond["random_loss"] > 0 else trace_link)
+                        link = make_link(trace_link, cond, hash_seed(seed, trace_name))
                         key = jax.random.key(seed)
                         obs, state = backend.reset(key)
                         initial = backend.initialize(dict(observation=np.asarray(obs).tolist(), seed=seed))
@@ -567,7 +599,8 @@ def merge(run_dirs, output):
             raise ValueError(f"Run is not completed: {d}")
         configs.append({k: v for k, v in m["config"].items() if k not in ("tasks", "methods", "traces", "conditions")})
         for name, c in conditions_of(m["config"]).items():
-            bases[name] = m["traces"][c["trace"]]["stats"]["base_rtt_ms"]["p50"] + m["config"].get("service_ms", 10.0)
+            bases[name] = (m["traces"][c["trace"]]["stats"]["base_rtt_ms"]["p50"] + 2 * c["extra_one_way_ms"]
+                           + m["config"].get("service_ms", 10.0))
         rows += read_rows(d)
     if any(c != configs[0] for c in configs):
         raise ValueError("Runs were made with different settings (seed, episodes, timing); not merged")
