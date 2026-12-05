@@ -127,7 +127,7 @@ Kinetix policy; no live hallway runs.
 
 - **Link model, trace-driven.** Recorded Wi-Fi traces on branch
   `final-network-experiments` (`runs/final/payload-sweep/`: strong-desk, weak,
-  weak-hallway). Periods when both recorded connections were stalled are link
+  hallway while walking). Periods when both recorded connections were stalled are link
   outages: packets sent during them are held and released when the outage ends
   (Wi-Fi mostly delays rather than drops). Single-connection stalls become
   per-packet extra delay or loss at the recorded rate. Base RTT from the Dallas
@@ -137,7 +137,7 @@ Kinetix policy; no live hallway runs.
 - Same trace segments and episode seeds for every method; several trace offsets.
 - Tasks: catcher_v3, hard_lunar_lander, mjc_walker.
 
-Recorded network facts that frame the expected result (hallway): link outages
+Recorded network facts that frame the expected result (hallway, walking): link outages
 dominate stall time (both connections stalled 33 % of the stream phase, 80 stalls
 long enough to empty the buffer); single-connection stalls are frequent (~75/min)
 but short (80-150 ms); a request sent 60 ms later on an independent connection
