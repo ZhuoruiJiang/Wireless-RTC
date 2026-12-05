@@ -1,0 +1,176 @@
+{
+  "sizes": {
+    "state_binary": {
+      "errors": 0,
+      "mean_request_bytes": 1026.6511627906978,
+      "n": 430,
+      "p50_ms": 6.285450072027743,
+      "p90_ms": 7.468890049494803,
+      "p95_ms": 8.485575043596324,
+      "p99_ms": 14.830521983094496,
+      "max_ms": 226.9005998969078,
+      "over_80ms_pct": 0.46511627906976744,
+      "over_160ms_pct": 0.46511627906976744
+    },
+    "kinetix_json": {
+      "errors": 0,
+      "mean_request_bytes": 5666.630232558139,
+      "n": 430,
+      "p50_ms": 6.304350099526346,
+      "p90_ms": 9.020369988866154,
+      "p95_ms": 11.241609905846415,
+      "p99_ms": 12.088714851997791,
+      "max_ms": 23.953699972480536,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0
+    },
+    "jpeg_1cam": {
+      "errors": 0,
+      "mean_request_bytes": 16386.6511627907,
+      "n": 430,
+      "p50_ms": 6.2033499125391245,
+      "p90_ms": 11.14086986053735,
+      "p95_ms": 11.980034946463993,
+      "p99_ms": 17.101161037571693,
+      "max_ms": 25.939200073480606,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0
+    },
+    "jpeg_3cam": {
+      "errors": 0,
+      "mean_request_bytes": 49154.651162790695,
+      "n": 430,
+      "p50_ms": 10.511900065466762,
+      "p90_ms": 13.205390120856466,
+      "p95_ms": 14.512225135695182,
+      "p99_ms": 21.067248971667123,
+      "max_ms": 26.089100167155266,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0
+    },
+    "raw_1cam": {
+      "errors": 0,
+      "mean_request_bytes": 151554.6511627907,
+      "n": 430,
+      "p50_ms": 13.861450017429888,
+      "p90_ms": 15.98470015451312,
+      "p95_ms": 16.973155015148215,
+      "p99_ms": 27.554081906564505,
+      "max_ms": 42.14280005544424,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0
+    },
+    "raw_2cam": {
+      "errors": 0,
+      "mean_request_bytes": 302082.64523809525,
+      "n": 420,
+      "p50_ms": 15.866649919189513,
+      "p90_ms": 17.961200047284365,
+      "p95_ms": 20.11163014685735,
+      "p99_ms": 28.84139704052359,
+      "max_ms": 41.474200086668134,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0
+    },
+    "raw_4cam": {
+      "errors": 0,
+      "mean_request_bytes": 603138.6428571428,
+      "n": 420,
+      "p50_ms": 19.783099996857345,
+      "p90_ms": 23.225340084172785,
+      "p95_ms": 27.481025096494697,
+      "p99_ms": 46.645429024938494,
+      "max_ms": 50.80770002678037,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0
+    }
+  },
+  "cadence": {
+    "20ms": {
+      "errors": 0,
+      "n": 4421,
+      "p50_ms": 6.116200005635619,
+      "p90_ms": 7.614499889314175,
+      "p95_ms": 10.831099934875965,
+      "p99_ms": 12.843340029940011,
+      "max_ms": 25.858799926936626,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0
+    },
+    "100ms": {
+      "errors": 0,
+      "n": 755,
+      "p50_ms": 6.3281001057475805,
+      "p90_ms": 9.019380109384656,
+      "p95_ms": 11.14282002672553,
+      "p99_ms": 16.08386005740616,
+      "max_ms": 20.19589999690652,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0
+    },
+    "500ms": {
+      "errors": 0,
+      "n": 155,
+      "p50_ms": 6.459700176492333,
+      "p90_ms": 9.520439989864824,
+      "p95_ms": 11.161420098505912,
+      "p99_ms": 17.884932034648955,
+      "max_ms": 19.255700055509806,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0
+    }
+  },
+  "stream": {
+    "slots": 18001,
+    "skipped_down": 0,
+    "skipped_busy": 0,
+    "skipped_late": 0,
+    "no_response": 0,
+    "first_after_connect": 2,
+    "n": 18001,
+    "p50_ms": 6.0847,
+    "p90_ms": 7.5176,
+    "p95_ms": 10.8332,
+    "p99_ms": 13.8281,
+    "max_ms": 35.396,
+    "over_80ms_pct": 0.0,
+    "over_160ms_pct": 0.0,
+    "p_slow_80ms_pct": 0.0,
+    "p_slow_80ms_given_lag1_slow_pct": null,
+    "n_pairs_80ms_lag1": 0,
+    "p_slow_80ms_given_lag2_slow_pct": null,
+    "n_pairs_80ms_lag2": 0,
+    "p_slow_160ms_pct": 0.0,
+    "p_slow_160ms_given_lag1_slow_pct": null,
+    "n_pairs_160ms_lag1": 0,
+    "p_slow_160ms_given_lag2_slow_pct": null,
+    "n_pairs_160ms_lag2": 0
+  },
+  "ping": {
+    "hop2": {
+      "sent": 6604,
+      "lost": 0,
+      "n": 6604,
+      "p50_ms": 5.59235,
+      "p90_ms": 6.28436,
+      "p95_ms": 7.015455,
+      "p99_ms": 13.556655000000005,
+      "max_ms": 29.1932,
+      "over_80ms_pct": 0.0,
+      "over_160ms_pct": 0.0,
+      "ping_over_50ms_during_any_request_pct": 0.0,
+      "n_any": 61,
+      "ping_over_50ms_during_slow_request_pct": 0.0,
+      "n_slow_with_ping": 0
+    }
+  },
+  "counters": {
+    "segments_sent": 661962,
+    "segments_retransmitted": 150,
+    "retransmitted_pct": 0.022659910991869623,
+    "cpu_pct_median": 4.0,
+    "cpu_pct_max": 19.0,
+    "on_ac_all_session": true,
+    "note": "Whole machine, all TCP traffic and interfaces"
+  }
+}

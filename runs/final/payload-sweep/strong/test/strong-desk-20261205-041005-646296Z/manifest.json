@@ -1,0 +1,162 @@
+{
+  "kind": "payload_sweep",
+  "status": "completed",
+  "host": "127.0.0.1",
+  "port": 8765,
+  "stream_ports": [
+    8765,
+    8766
+  ],
+  "ssh_host": "cybertron5.csres.utexas.edu",
+  "ssh_host_ip": "128.83.141.218",
+  "plan": {
+    "schema_version": 1,
+    "period_ms": 100,
+    "requests_per_condition_per_round": 10,
+    "conditions": [
+      {
+        "name": "state_binary",
+        "request_bytes": 1024,
+        "response_bytes": 1230,
+        "note": "Kinetix observation and previous chunk as float32 binary; response = current JSON chunk"
+      },
+      {
+        "name": "kinetix_json",
+        "request_bytes": 5664,
+        "response_bytes": 1230,
+        "note": "Current Kinetix infer request/response sizes (midterm traces)"
+      },
+      {
+        "name": "jpeg_1cam",
+        "request_bytes": 16384,
+        "response_bytes": 6400,
+        "note": "One 224x224 camera as JPEG (size approximate) + state; response = pi0.5 chunk 50x32 float32"
+      },
+      {
+        "name": "jpeg_3cam",
+        "request_bytes": 49152,
+        "response_bytes": 6400,
+        "note": "Three JPEG cameras (approximate) + state"
+      },
+      {
+        "name": "raw_1cam",
+        "request_bytes": 151552,
+        "response_bytes": 6400,
+        "note": "One raw 224x224x3 uint8 camera (150528 B) + state, as openpi sends it"
+      },
+      {
+        "name": "raw_2cam",
+        "request_bytes": 302080,
+        "response_bytes": 6400,
+        "note": "Two raw cameras (DROID-style)"
+      },
+      {
+        "name": "raw_4cam",
+        "request_bytes": 603136,
+        "response_bytes": 6400,
+        "note": "Four raw cameras (ALOHA-style)"
+      }
+    ],
+    "stream": {
+      "period_ms": 20,
+      "request_bytes": 5664,
+      "response_bytes": 1230,
+      "note": "Kinetix-sized requests every 20 ms, alternating over two independent connections"
+    },
+    "cadence": {
+      "request_bytes": 5664,
+      "response_bytes": 1230,
+      "periods_ms": [
+        20,
+        100,
+        500
+      ],
+      "block_s": 15,
+      "note": "Kinetix-sized serial requests at 3 request rates in alternating 15 s blocks; pings paused"
+    }
+  },
+  "phases": [
+    "sizes",
+    "cadence",
+    "stream"
+  ],
+  "sizes_duration_s": 300,
+  "cadence_duration_s": 240,
+  "stream_duration_s": 360,
+  "timeout": 10,
+  "notes": "dorm desk, stationary, on AC",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "wifi": {
+    "enabled": true,
+    "interface": null,
+    "interval_ms": 500
+  },
+  "note": "Echo probes with random (incompressible) payloads emulate traffic sizes; no policy inference. Stream requests alternate over independent connections (one SSH process per port). Pingers are paused during the cadence phase.",
+  "started_wall_time_ns": 1796443806544789100,
+  "setting": "strong",
+  "split": "test",
+  "config": {
+    "command": "payload-sweep",
+    "output": "runs\\final\\payload-sweep\\strong\\test\\strong-desk-20261205-041005-646296Z",
+    "tag": "strong-desk",
+    "output_root": "runs",
+    "experiment": "final",
+    "setting": "strong",
+    "split": "test",
+    "host": "127.0.0.1",
+    "port": 8765,
+    "stream_ports": null,
+    "plan": "configs/payload_sweep.json",
+    "phases": [
+      "sizes",
+      "cadence",
+      "stream"
+    ],
+    "sizes_duration_s": 300,
+    "cadence_duration_s": 240,
+    "stream_duration_s": 360,
+    "timeout": 10,
+    "ssh_host": "cybertron5.csres.utexas.edu",
+    "no_ping": false,
+    "ping_interval_ms": 100,
+    "no_snapshots": false,
+    "no_wifi": false,
+    "wifi_interface": null,
+    "wifi_interval_ms": 500,
+    "notes": "dorm desk, stationary, on AC"
+  },
+  "created_utc": "2026-12-05T04:10:05.677120+00:00",
+  "python": "3.11.17",
+  "git_commit": "3679387f25271a10f1abe09438980e4908433481",
+  "upstream_commit": "3679387f25271a10f1abe09438980e4908433481",
+  "git_dirty": true,
+  "ping_targets": {
+    "hop2": "10.83.7.153"
+  },
+  "phase_start_wall_time_ns": {
+    "sizes": 1796443834450341800,
+    "cadence": 1796444134763667700,
+    "stream": 1796444374792992800
+  },
+  "stream_result": {
+    "slots": 18001,
+    "rows_written": 18001,
+    "events": [
+      {
+        "wall_time_ns": 1796444374794332000,
+        "perf_ns": 1222058099322300,
+        "connection": 1,
+        "event": "connected",
+        "detail": ""
+      },
+      {
+        "wall_time_ns": 1796444374814779400,
+        "perf_ns": 1222058119412500,
+        "connection": 0,
+        "event": "connected",
+        "detail": ""
+      }
+    ]
+  },
+  "ended_wall_time_ns": 1796444735501420000
+}
