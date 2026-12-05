@@ -1,0 +1,141 @@
+{
+  "kind": "packet_trace_session",
+  "status": "completed",
+  "server": "45.56.67.233",
+  "server_ip": "45.56.67.233",
+  "udp_port": 47000,
+  "quic_port": 4433,
+  "phases": [
+    "a",
+    "b"
+  ],
+  "a_duration_s": 900,
+  "b_duration_s": 300,
+  "notes": "hallway by the door, walking the whole time, on battery",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "flows": {
+    "up_small": {
+      "flow_id": 1,
+      "direction": "up",
+      "period_ms": 5.0,
+      "fragments": 1,
+      "datagram_bytes": 64,
+      "offset_ms": 0.0
+    },
+    "down_small": {
+      "flow_id": 2,
+      "direction": "down",
+      "period_ms": 5.0,
+      "fragments": 1,
+      "datagram_bytes": 64,
+      "offset_ms": 2.5
+    },
+    "up_request": {
+      "flow_id": 3,
+      "direction": "up",
+      "period_ms": 40.0,
+      "fragments": 5,
+      "datagram_bytes": 1133,
+      "offset_ms": 1.0
+    },
+    "down_reply": {
+      "flow_id": 4,
+      "direction": "down",
+      "period_ms": 40.0,
+      "fragments": 1,
+      "datagram_bytes": 1230,
+      "offset_ms": 21.0
+    }
+  },
+  "wifi": {
+    "enabled": true,
+    "interface": null,
+    "interval_ms": 500
+  },
+  "note": "UDP packet trace with per-packet send/receive times on both sides (laptop clock perf_counter-anchored, server NTP). Phase B adds live QUIC OR and ISR probes (5.6 KB requests every 40 ms, 10 ms server hold, 1.2 KB replies).",
+  "started_wall_time_ns": 1796484608792352800,
+  "sessions": {
+    "phase_a": "665a89ca",
+    "phase_b": "43cfec17",
+    "phase_b_quic": "f41fb1e7"
+  },
+  "setting": "walking",
+  "split": "test",
+  "config": {
+    "command": "packet-trace",
+    "output": "runs\\final\\packet-trace\\walking\\test\\hallway-20261205-153003-504847Z",
+    "tag": "hallway",
+    "output_root": "runs",
+    "experiment": "final",
+    "setting": "walking",
+    "split": "test",
+    "server": "45.56.67.233",
+    "udp_port": 47000,
+    "quic_port": 4433,
+    "ssh": null,
+    "server_log_root": "/root/trace-logs",
+    "phases": [
+      "a",
+      "b"
+    ],
+    "a_duration_s": 900,
+    "b_duration_s": 300,
+    "no_snapshots": false,
+    "no_wifi": false,
+    "wifi_interface": null,
+    "wifi_interval_ms": 500,
+    "notes": "hallway by the door, walking the whole time, on battery"
+  },
+  "created_utc": "2026-12-05T15:30:03.667880+00:00",
+  "python": "3.11.17",
+  "git_commit": "bb783a26096af96a1db30dacfbc5aba48bbf9d8d",
+  "upstream_commit": "bb783a26096af96a1db30dacfbc5aba48bbf9d8d",
+  "git_dirty": true,
+  "phase_a_start_wall_time_ns": 1796484646364693900,
+  "phase_b_start_wall_time_ns": 1796485560782900100,
+  "phase_b_quic_start_wall_time_ns": 1796485563870181400,
+  "quic_client_summary": {
+    "or": {
+      "requests": 7500,
+      "states": {
+        "answered": 2983,
+        "busy": 2192,
+        "live": 2325
+      },
+      "answered_latency_p50_ms": 157.4003999978304,
+      "answered_latency_p95_ms": 7435.931300003082,
+      "answered_latency_p99_ms": 12189.258400000632,
+      "answered_latency_max_ms": 13342.476500000805,
+      "adopted": 2983,
+      "adopted_latency_p50_ms": 157.4003999978304,
+      "adopted_latency_p95_ms": 7435.931300003082
+    },
+    "isr": {
+      "requests": 7500,
+      "states": {
+        "cancelled:expired": 4959,
+        "busy": 997,
+        "answered": 1494,
+        "cancelled:upload_stuck": 39,
+        "cancelled:superseded": 6,
+        "server_cancelled:stale_at_server": 1,
+        "live": 4
+      },
+      "answered_latency_p50_ms": 49.810000002384186,
+      "answered_latency_p95_ms": 155.19409999996424,
+      "answered_latency_p99_ms": 158.93889999762177,
+      "answered_latency_max_ms": 161.47540000081062,
+      "adopted": 1494,
+      "adopted_latency_p50_ms": 49.810000002384186,
+      "adopted_latency_p95_ms": 155.19409999996424
+    }
+  },
+  "ended_wall_time_ns": 1796485873015773200,
+  "server_logs_fetched": {
+    "phase_a/server_arrivals.csv": true,
+    "phase_a/server_sends.csv": true,
+    "phase_b/server_arrivals.csv": true,
+    "phase_b/server_sends.csv": true,
+    "phase_b/quic_server.csv": true
+  }
+}

@@ -1,0 +1,236 @@
+{
+  "phase_a": {
+    "flows": {
+      "up_small": {
+        "direction": "up",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 180000,
+        "datagram_loss_pct": 16.691666666666666,
+        "periods": 180000,
+        "period_loss_pct": 16.691666666666666,
+        "loss_bursts": 203,
+        "single_period_losses": 65,
+        "longest_loss_burst_periods": 14056,
+        "longest_loss_burst_ms": 70280.0,
+        "one_way_excess": {
+          "n": 149955,
+          "p50_ms": 32.552962,
+          "p90_ms": 191.920865,
+          "p99_ms": 1239.53278,
+          "max_ms": 9396.199539,
+          "over_50ms_pct": 39.557867360208064
+        },
+        "silent_gaps_over_80ms": {
+          "count": 2827,
+          "longest_ms": 71711.477957,
+          "p50_ms": 99.750876
+        },
+        "sender_errors": 261
+      },
+      "down_small": {
+        "direction": "down",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 180000,
+        "datagram_loss_pct": 15.765,
+        "periods": 180000,
+        "period_loss_pct": 15.765,
+        "loss_bursts": 267,
+        "single_period_losses": 100,
+        "longest_loss_burst_periods": 14097,
+        "longest_loss_burst_ms": 70485.0,
+        "one_way_excess": {
+          "n": 151623,
+          "p50_ms": 37.450293,
+          "p90_ms": 247.792581,
+          "p99_ms": 4272.999401,
+          "max_ms": 148563.135386,
+          "over_50ms_pct": 42.24029335918693
+        },
+        "silent_gaps_over_80ms": {
+          "count": 3336,
+          "longest_ms": 71002.6203,
+          "p50_ms": 100.50715
+        },
+        "sender_errors": 0
+      },
+      "up_request": {
+        "direction": "up",
+        "period_ms": 40.0,
+        "fragments": 5,
+        "datagram_bytes": 1133,
+        "sent": 112500,
+        "datagram_loss_pct": 16.83288888888889,
+        "periods": 22500,
+        "period_loss_pct": 17.333333333333332,
+        "loss_bursts": 157,
+        "single_period_losses": 103,
+        "longest_loss_burst_periods": 1760,
+        "longest_loss_burst_ms": 70400.0,
+        "one_way_excess": {
+          "n": 93563,
+          "p50_ms": 32.111274,
+          "p90_ms": 192.920196,
+          "p99_ms": 1239.978565,
+          "max_ms": 9398.908637,
+          "over_50ms_pct": 39.57761080769107
+        },
+        "silent_gaps_over_80ms": {
+          "count": 4128,
+          "longest_ms": 72355.334206,
+          "p50_ms": 98.0263955
+        },
+        "sender_errors": 198,
+        "burst_complete_excess": {
+          "n": 18600,
+          "p50_ms": 33.103313,
+          "p90_ms": 192.677914,
+          "p99_ms": 1186.142581,
+          "max_ms": 9289.396245,
+          "over_50ms_pct": 40.10752688172043
+        }
+      },
+      "down_reply": {
+        "direction": "down",
+        "period_ms": 40.0,
+        "fragments": 1,
+        "datagram_bytes": 1230,
+        "sent": 22500,
+        "datagram_loss_pct": 16.017777777777777,
+        "periods": 22500,
+        "period_loss_pct": 16.017777777777777,
+        "loss_bursts": 134,
+        "single_period_losses": 68,
+        "longest_loss_burst_periods": 1763,
+        "longest_loss_burst_ms": 70520.0,
+        "one_way_excess": {
+          "n": 18896,
+          "p50_ms": 37.844482,
+          "p90_ms": 250.081674,
+          "p99_ms": 4276.689134,
+          "max_ms": 7616.067723,
+          "over_50ms_pct": 42.58573243014395
+        },
+        "silent_gaps_over_80ms": {
+          "count": 4474,
+          "longest_ms": 71085.7084,
+          "p50_ms": 101.81530000000001
+        },
+        "sender_errors": 0
+      }
+    },
+    "silence_both_directions": {
+      "threshold_ms": 80,
+      "uplink_only_gaps": 1475,
+      "downlink_only_gaps": 1984,
+      "both_directions_gaps": 1352,
+      "both_longest_ms": 70354.266373
+    }
+  },
+  "phase_b": {
+    "flows": {
+      "up_small": {
+        "direction": "up",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 61000,
+        "datagram_loss_pct": 24.301639344262295,
+        "periods": 61000,
+        "period_loss_pct": 24.301639344262295,
+        "loss_bursts": 35,
+        "single_period_losses": 6,
+        "longest_loss_burst_periods": 7865,
+        "longest_loss_burst_ms": 39325.0,
+        "one_way_excess": {
+          "n": 46176,
+          "p50_ms": 38.847665,
+          "p90_ms": 207.931623,
+          "p99_ms": 634.732165,
+          "max_ms": 1034.798642,
+          "over_50ms_pct": 42.868589743589745
+        },
+        "silent_gaps_over_80ms": {
+          "count": 961,
+          "longest_ms": 39286.419399,
+          "p50_ms": 100.197178
+        },
+        "sender_errors": 97
+      },
+      "down_small": {
+        "direction": "down",
+        "period_ms": 5.0,
+        "fragments": 1,
+        "datagram_bytes": 64,
+        "sent": 61000,
+        "datagram_loss_pct": 24.522950819672133,
+        "periods": 61000,
+        "period_loss_pct": 24.522950819672133,
+        "loss_bursts": 88,
+        "single_period_losses": 40,
+        "longest_loss_burst_periods": 7479,
+        "longest_loss_burst_ms": 37395.0,
+        "one_way_excess": {
+          "n": 46041,
+          "p50_ms": 37.861231,
+          "p90_ms": 174.921269,
+          "p99_ms": 1053.786552,
+          "max_ms": 1508.585798,
+          "over_50ms_pct": 42.32531873764688
+        },
+        "silent_gaps_over_80ms": {
+          "count": 1058,
+          "longest_ms": 37669.5091,
+          "p50_ms": 101.82385
+        },
+        "sender_errors": 0
+      }
+    },
+    "silence_both_directions": {
+      "threshold_ms": 80,
+      "uplink_only_gaps": 523,
+      "downlink_only_gaps": 620,
+      "both_directions_gaps": 438,
+      "both_longest_ms": 36977.189268
+    }
+  },
+  "phase_b_quic": {
+    "or": {
+      "requests": 7500,
+      "states": {
+        "answered": 2983,
+        "busy": 2192,
+        "live": 2325
+      },
+      "answered_latency_p50_ms": 157.4003999978304,
+      "answered_latency_p95_ms": 7435.931300003082,
+      "answered_latency_p99_ms": 12189.258400000632,
+      "answered_latency_max_ms": 13342.476500000805,
+      "adopted": 2983,
+      "adopted_latency_p50_ms": 157.4003999978304,
+      "adopted_latency_p95_ms": 7435.931300003082
+    },
+    "isr": {
+      "requests": 7500,
+      "states": {
+        "cancelled:expired": 4959,
+        "busy": 997,
+        "answered": 1494,
+        "cancelled:upload_stuck": 39,
+        "cancelled:superseded": 6,
+        "server_cancelled:stale_at_server": 1,
+        "live": 4
+      },
+      "answered_latency_p50_ms": 49.810000002384186,
+      "answered_latency_p95_ms": 155.19409999996424,
+      "answered_latency_p99_ms": 158.93889999762177,
+      "answered_latency_max_ms": 161.47540000081062,
+      "adopted": 1494,
+      "adopted_latency_p50_ms": 49.810000002384186,
+      "adopted_latency_p95_ms": 155.19409999996424
+    }
+  }
+}
