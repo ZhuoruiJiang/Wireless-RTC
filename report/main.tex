@@ -68,7 +68,8 @@ and it is reached at ordinary network delays when chunks are short.
 Sending a new request every control tick (pipelining) is the obvious way to escape the serial threshold, but it collides with
 RTC's continuity mechanism: a reply's frozen prefix was computed against the chunk executing when the request was \emph{sent},
 and with several requests in flight the robot has switched chunks by the time the reply \emph{arrives}. We find that this naive
-combination makes almost every switch discontinuous and performs worse than the serial baseline on a good link. Lossy links add a
+combination makes almost every switch inconsistent---the new chunk continues a chunk the robot is no longer executing---and
+performs worse than the serial baseline on a good link. Lossy links add a
 second, transport-level problem: requests sharing one ordered stream block each other, and cancelling uploads that look slow
 discards requests that only needed one retransmission.
 
@@ -93,7 +94,8 @@ open-loop creates discontinuities at chunk boundaries; temporal ensembling~\cite
 resampling~\cite{liu2025bid} smooth them at extra inference cost. Asynchronous inference, where the robot keeps executing while
 the next chunk is computed, appears in recent open-source stacks~\cite{shukor2025smolvla}. RTC~\cite{black2025rtc} makes
 asynchronous execution consistent by guided inpainting with a frozen prefix and evaluates it with simulated inference delays on
-Kinetix~\cite{matthews2025kinetix}, the benchmark we also use. These works assume a delay that is small relative to the chunk and
+Kinetix~\cite{matthews2025kinetix}, the benchmark we also use; a follow-up conditions the policy on the action prefix at
+training time instead, removing the inference-time overhead~\cite{black2025ttrtc}. These works assume a delay that is small relative to the chunk and
 at most one request in flight; we study delays dominated by a network and show that RTC's prefix assumption breaks once
 several requests are in flight.
 
@@ -159,11 +161,16 @@ mode that the previous ones leave.
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/timeline.pdf}
-\caption{Request schedules on one timeline (ticks). Top: serial RTC with a response time of 5 ticks ($\rho>1/2$): the second
-request leaves only after the first reply, and the robot stalls at the end of every chunk. Middle: naive pipelining sends a
-request every tick and adopts every reply, but each reply's prefix continues a chunk that was replaced while it was in flight,
-so every switch jumps (crosses). Bottom: \FISsp\ also pipelines, but the server guides each chunk on the newest chunk it produced,
-which is the chunk the robot executes when the reply arrives, so switches are continuous.}
+\caption{The two problems \FISsp\ addresses, as sequence diagrams over ticks. Each slanted pair of lines is one request:
+the upload of an observation to the server (grey) and the reply chunk back to the robot (coloured arrow). The strip of cells
+shows, for every tick, which chunk the action the robot executes comes from; hatched cells are stalls (no action).
+(a) With a response time of $R=5$ ticks, more than half of an $H=8$ chunk, serial RTC sends the next request only when the
+previous reply arrives, so each chunk is used up before the next one arrives and the robot stalls 2 of every 5 ticks. Sending a
+request every tick (pipelining) keeps about five requests in flight and delivers a fresher chunk every tick. (b) Pipelining
+breaks RTC's continuity assumption. Chunk $c_j$ answers the request sent at tick $j$ ($R=3$). Reply $c_4$ was requested at tick
+4, when the robot was running $c_1$, and arrives at tick 7, when the robot is running $c_3$. A prefix taken by the robot at send
+time continues $c_1$ (dashed box); the server, whose newest output is $c_3$, continues $c_3$ (solid box), the chunk the robot
+actually runs.}
 \label{fig:timeline}
 \end{figure*}
 
@@ -299,36 +306,48 @@ Weak-signal spot & (ablation) & 47 & 90 & 68.9\% & 74.4\% & 18 / 13 & 0.47 \\
 
 On a good link the picture is more modest and less consistent. \FISsp\ is ahead in four of five strong-Wi-Fi runs (three
 significant) and behind, not significantly, in one ($5/11$, $p=0.21$). This is expected from the formulation: below the cliff the
-serial loop never starves, and pipelining can only lower the age of the executed observation (Fig.~\ref{fig:mechanism}b:
-\SEQ\ executes actions from observations 3, 4 and 5 ticks old in roughly equal shares; \FISsp\ almost always 2--3 ticks). The gain
-from one or two ticks of freshness is task dependent (largest for \texttt{mjc\_walker}) and smaller than the variation between
-runs. The aligned simulator, where all methods see identical packet fates, gives +13.9\,pp ($p=0.001$) on the same trace class.
+serial loop never starves, and pipelining can only lower the age of the observation behind the executed actions. How much it
+lowers it depends on the run: 3.9 vs.\ 2.6 ticks in run B (+17.3\,pp), 3.9 vs.\ 3.0 in run D (Fig.~\ref{fig:mechanism}b), but
+only 3.1 vs.\ 3.0 in run E, the run with the fastest network (40\,ms), where the serial loop already switched often---and the one
+run where \FISsp\ did not gain. The gain from one tick of freshness is task dependent (largest for \texttt{mjc\_walker}) and
+smaller than the variation between runs. The aligned simulator, where all methods see identical packet fates, gives +13.9\,pp
+($p=0.001$) on the same trace class.
 
 \subsection{Why naive pipelining fails and what fixes it}
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/mechanism.pdf}
-\caption{(a) Share of chunk switches whose frozen prefix continued a chunk that was no longer executing (live, strong Wi-Fi).
-(b) Age of the observation behind each executed action for \SEQ\ and \FISsp\ (live, strong Wi-Fi, 150 pairs).}
+\includegraphics[width=\textwidth]{figures/mechanism.pdf}
+\caption{Why naive pipelining fails and what fixes it, on strong Wi-Fi ($\rho\approx0.3$). Rows are methods, grouped by request
+scheme. (a) Share of chunk switches whose frozen prefix continues a chunk other than the one being executed, counting switches to
+backup replies. (b) Mean age of the observation behind each executed action. (c) Task success. Filled circles: aligned
+simulator, strong trace, 180 episodes per method with identical packet fates; hollow diamonds: live run D, 90 episodes
+(\FIScompat\ was not part of run D). All pipelined methods are equally fresh (b); they differ only in consistency (a), and
+success follows consistency (c).}
 \label{fig:mechanism}
-\end{figure}
+\end{figure*}
 
-Fig.~\ref{fig:mechanism}a measures the consistency condition directly. With the prefix built by the client and the newest reply
-adopted (\OR), 98\% of switches continue a chunk the robot had already replaced (94--99\% across our runs for \OR\ and
-\FIS). Every method with a server-held prefix, and the compatible-only \FIScompat, has 0\%. The consequence is visible in task
-success: naive pipelining is \emph{worse} than the serial baseline whenever the serial loop is not starving (\OR\ $-$ \SEQ\
-negative in all four live runs; $-12.8$\,pp, $p=0.013$, in simulation), and becomes better only past the half-chunk cliff
-($+33.9$\,pp at 81\,ms in simulation), where any supply beats none.
+Fig.~\ref{fig:mechanism} isolates the mechanism on a good link. All five pipelined methods switch chunks almost every tick and
+execute equally fresh actions (3.0 ticks of observation age against 3.9 for \SEQ, panel b); what separates them is panel a.
+With the prefix built by the client (\OR, \FIS), 99\% of switches continue a chunk that the robot had already replaced
+(94--99\% across all our live runs). Compatible-only adoption does not repair this: with a client-built prefix almost no reply
+is compatible (2 of 108 switches per episode in simulation), so \FIScompat\ runs on its backups, which are inconsistent by
+construction (98\% of its switches in simulation, 97\% live in run E). With a server-held prefix (\ORsp, \FISsp) the share drops
+to 0--0.1\%. Task success follows consistency, not freshness (panel c): the client-prefix methods are 4--14\,pp \emph{below} the
+serial baseline, the server-prefix methods 11--14\,pp above it. The cost of an inconsistent switch is not a visible jump---the
+action change at a switch is about the same for all methods---but that the robot executes a chunk planned as the continuation
+of actions it never took.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/ablation_forest.pdf}
-\caption{Effect of each component: paired difference in task success (percentage points) with 95\% confidence interval; blue
-circles live runs (90 pairs each), green squares aligned simulator (180 pairs each); $*$: McNemar $p<0.05$. The server-held prefix
-is compared against \FIScompat\ (filled markers) where that method was run and against \FIS\ otherwise (hollow markers;
-runs D and the weak spot).}
-\label{fig:forest}
+\includegraphics[width=\textwidth]{figures/ablation_ladder.pdf}
+\caption{Cumulative ablation: each bar adds one component to the bar on its left (\SEQ\ $\to$ + pipelining $=$ \OR\ $\to$ +
+server-held prefix, compatible adoption and early backup $=$ \ORsp\ $\to$ + independent QUIC streams $=$ \FISsp). Top: live runs,
+90 episodes per bar; bottom: aligned simulator, 180 episodes per bar, identical packet fates for every method. Panel titles give
+the median response time of serial requests and $\rho=R/(H\Delta t)$. Numbers above the bars: paired change in task success from
+the previous bar (percentage points), bold with $*$ if McNemar $p<0.05$. Whiskers: 95\% Wilson intervals. In run D, \FISsp\ used
+the earlier upload rule (Section~\ref{sec:method}-E).}
+\label{fig:ladder}
 \end{figure*}
 
 \begin{table}[t]
@@ -354,19 +373,22 @@ Sim, 111\,ms & 0.6 & 0.6 & 16.1 & 27.2 & 16.1 & 13.9 & 27.2 \\
 \end{tabular}}
 \end{table}
 
-Fig.~\ref{fig:forest} and Table~\ref{tab:ladder} attribute the gains to individual components.
+Fig.~\ref{fig:ladder} adds the components one at a time, in every condition; Table~\ref{tab:ladder} lists all seven methods.
 \begin{itemize}
-\item \textbf{Server-held prefix (B)} is the decisive component. Live, \FISsp\ $-$ \FIS\ is +22.2\,pp ($p=8\times10^{-4}$) on
-strong Wi-Fi and +26.7\,pp ($p=8\times10^{-6}$) at the weak spot; the clean contrast \FISsp\ $-$ \FIScompat, which differs only in
-the prefix, is +11.1 and +12.2\,pp in the two live L4 conditions (individually not significant, pooled 51/30, $p=0.03$) and
-+27.8, +26.7 and +13.3\,pp in simulation (all $p<10^{-3}$). The same holds on a shared stream: \ORsp\ $-$ \OR\ is positive in all
-four live runs (pooled 74/38, $p<10^{-3}$).
-\item \textbf{Compatible adoption alone (C)} does nothing ($\approx 0$\,pp in every simulated condition): rejecting
-inconsistent replies removes jumps but also throws away the freshness that pipelining was meant to provide. It is useful only as
-the safety net for the server-held prefix.
-\item \textbf{Independent streams (D)} matter only under loss. Without loss \FISsp\ and \ORsp\ are identical in simulation and
-statistically tied live; under 3\% loss \FISsp\ $-$ \ORsp\ is +15.6\,pp ($p=0.02$), and stalls fall from 15.0\% to 2.6\%,
-because a lost packet on the shared stream blocks every later request.
+\item \textbf{Pipelining alone} (\SEQ\ $\to$ \OR) hurts whenever the serial loop is not starving: the step is negative in all four
+live conditions and $-12.8$\,pp ($p=0.013$) on the simulated strong trace. It helps only past the half-chunk cliff ($\rho=0.51$
+and $0.69$: $+33.9$ and $+15.6$\,pp), where any supply beats none.
+\item \textbf{Server-held prefix (B)} is the largest and most consistent step: positive in all seven conditions, +24 to +27\,pp
+in simulation ($p<10^{-3}$) and +3 to +16\,pp live (pooled over the four live runs 74/38 discordant pairs, $p<10^{-3}$). The
+contrasts that change only the prefix agree (Table~\ref{tab:ladder}): \FISsp\ $-$ \FIScompat\ is +27.8, +26.7 and +13.3\,pp in
+simulation (all $p<10^{-3}$) and +11.1 and +12.2\,pp in the two live L4 conditions (pooled 51/30, $p=0.03$); \FISsp\ $-$ \FIS\
+is +22.2\,pp ($p=8\times10^{-4}$) in run D and +26.7\,pp ($p=8\times10^{-6}$) at the weak spot.
+\item \textbf{Compatible adoption alone (C)} (\FIS\ $\to$ \FIScompat, Table~\ref{tab:ladder}) changes nothing ($-1.1$ to
+$-2.2$\,pp in simulation), for the reason shown in Fig.~\ref{fig:mechanism}a: it can only filter consistent replies, not create
+them. It is the safety net for the server-held prefix.
+\item \textbf{Independent streams (D)} (\ORsp\ $\to$ \FISsp) matter only under loss: $+0$ in simulation without loss, within
+$\pm8$\,pp and not significant in the three live runs without added loss, and +15.6\,pp ($p=0.02$) under 3\% loss, where stalls
+fall from 15.0\% to 2.6\% because a lost packet on the shared stream blocks every later request.
 \item \textbf{Delay predictor.} Predicting the full response time rather than inference time (\SEQ\ vs.\ \RTC) helps on strong
 links in simulation (+10.6\,pp, $p=0.02$) and is not significant live.
 \end{itemize}
