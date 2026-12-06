@@ -9,6 +9,7 @@ Methods (all s_min = 1, H = 8, 20 ms ticks; paired by seed):
 | OR | Overlapping requests on one shared QUIC stream, no cancellation, adaptive window |
 | OR_sp | OR + server-held prefix + compatible adoption + early backup |
 | FIS | OR + independent streams + cancellation of stale requests (adaptive window as OR) |
+| FIS_compat | FIS + compatible adoption + early backup (no server-held prefix) |
 | FIS_sp | OR_sp + the same changes as FIS |
 
 Tasks: catcher_v3, hard_lunar_lander, mjc_walker. Live: 30 episodes per task (90 pairs);
@@ -21,38 +22,32 @@ Configs: `configs/live_rtc_ablation.json` (live), `configs/isr_ablation.json` (s
 
 ## Table 1: task success (%)
 
-| Environment | Network | RTC | SEQ | OR | OR_sp | FIS | FIS_sp |
-|---|---|---|---|---|---|---|---|
-| Live | Dorm stable | | | | | | |
-| Live | Dorm + delay30 | | | | | | |
-| Live | Dorm + loss3 | | | | | | |
-| Live | Weak spot (stationary) | 58.9 | 68.9 | 63.3 | 73.3 | 47.8 | **74.4** |
-| Simulated | Dorm stable | | | | | | |
-| Simulated | Dorm + delay30 | | | | | | |
-| Simulated | Dorm + loss3 | | | | | | |
-| Simulated | Hallway replay | | | | | | |
+| Environment | Network | RTC | SEQ | OR | OR_sp | FIS | FIS_compat | FIS_sp |
+|---|---|---|---|---|---|---|---|---|
+| Live | Dorm stable | 65.6 | 67.8 | 61.1 | **82.2** | 58.9 | 54.4 | 80.0 |
+| Live | Dorm + delay30 | | | | | | | |
+| Live | Dorm + loss3 | | | | | | | |
+| Live | Weak spot (stationary) | 58.9 | 68.9 | 63.3 | 73.3 | 47.8 | — | **74.4** |
 
 ## Table 2: effect of each change (success difference in percentage points, McNemar p)
 
-| Environment | Network | SEQ − RTC | OR − SEQ | FIS − OR | OR_sp − OR | FIS_sp − FIS | FIS_sp − SEQ |
-|---|---|---|---|---|---|---|---|
-| Live | Dorm stable | | | | | | |
-| Live | Dorm + delay30 | | | | | | |
-| Live | Dorm + loss3 | | | | | | |
-| Live | Weak spot (stationary) | +10.0 (0.11) | −5.6 (0.49) | **−15.6 (0.009)** | +10.0 (0.14) | **+26.7 (<0.001)** | +5.6 (0.47) |
-| Simulated | Dorm stable | | | | | | |
-| Simulated | Dorm + delay30 | | | | | | |
-| Simulated | Dorm + loss3 | | | | | | |
-| Simulated | Hallway replay | | | | | | |
+| Environment | Network | SEQ − RTC | OR − SEQ | OR_sp − OR | FIS_sp − FIS | FIS_compat − FIS | FIS_sp − FIS_compat | FIS_sp − OR_sp | FIS_sp − SEQ |
+|---|---|---|---|---|---|---|---|---|---|
+| Live | Dorm stable | +2.2 (0.84) | −6.7 (0.39) | **+21.1 (0.001)** | **+21.1 (0.001)** | −4.4 (0.45) | **+25.6 (<0.001)** | −2.2 (0.77) | +12.2 (0.08) |
+| Live | Dorm + delay30 | | | | | | | | |
+| Live | Dorm + loss3 | | | | | | | | |
+| Live | Weak spot (stationary) | +10.0 (0.11) | −5.6 (0.49) | +10.0 (0.14) | **+26.7 (<0.001)** | — | — | +1.1 (1.0) | +5.6 (0.47) |
+
+FIS − OR (independent streams + cancellation): dorm stable −2.2 (p = 0.80), weak spot −15.6 (p = 0.009).
 
 ## Table 3: mechanism metrics, live (stall % / executed action age in ticks / stale-prefix switches per episode)
 
-| Network | RTC | SEQ | OR | OR_sp | FIS | FIS_sp |
-|---|---|---|---|---|---|---|
-| Dorm stable | | | | | | |
-| Dorm + delay30 | | | | | | |
-| Dorm + loss3 | | | | | | |
-| Weak spot (stationary) | 5.9 / 4.0 / 0 | 7.7 / 4.0 / 0 | 10.9 / 3.2 / 84 | 12.0 / 3.3 / 0 | 12.2 / 3.3 / 83 | 11.7 / 3.2 / 0 |
+| Network | RTC | SEQ | OR | OR_sp | FIS | FIS_compat | FIS_sp |
+|---|---|---|---|---|---|---|---|
+| Dorm stable | 0 / 3.9 / 0 | 0 / 3.9 / 0 | 0.3 / 3.0 / 98 | 1.8 / 3.0 / 0 | 0.2 / 3.0 / 100 | 0.5 / 3.0 / 0 | 0.8 / 3.0 / 0 |
+| Dorm + delay30 | | | | | | | |
+| Dorm + loss3 | | | | | | | |
+| Weak spot (stationary) | 5.9 / 4.0 / 0 | 7.7 / 4.0 / 0 | 10.9 / 3.2 / 84 | 12.0 / 3.3 / 0 | 12.2 / 3.3 / 83 | — | 11.7 / 3.2 / 0 |
 
 ## Superseded run (older code, do not pair with the tables above)
 
@@ -75,4 +70,5 @@ hard_lunar_lander episodes 0–24, mjc_walker 0–13; stopped by a control timeo
 
 | Row | Folders |
 |---|---|
+| Live, dorm stable | `runs/final/live-rtc/strong/test/ablation7-dorm-20261206-045045-971559Z` (commit 3f16863; all 630 episodes; packet trace not recorded, see manifest) |
 | Live, weak spot (stationary) | `runs/final/live-rtc/weak/test/ablation-weak-20261206-040609-426214Z` (commit f811ef5; RSSI p10/p50/p90 -79/-78/-75 dBm, 1 AP switch; roaming aggressiveness Lowest; `ablation-weak-20261206-034135-160557Z` is an aborted start with no episodes) |

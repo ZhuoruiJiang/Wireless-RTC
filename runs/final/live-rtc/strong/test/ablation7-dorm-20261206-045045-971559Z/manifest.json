@@ -1,0 +1,199 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE remote RTC over QUIC, ablation: RTC (vanilla: predicts inference time only), SEQ (wireless RTC: predicts full response time), OR, OR_sp, FIS (= OR + independent streams + cancellation + adaptive window), FIS_compat (= FIS + compatible adoption + early backup, no server prefix), FIS_sp (= OR_sp + the same = FIS_compat + server-held prefix) | FIS/FIS_sp: backpressure, no upload cancellation (fis-adaptive 4e6cdb6)",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "seed": 42,
+    "episodes_per_task": 30,
+    "methods": {
+      "RTC": {
+        "mode": "seq",
+        "s_min": 1,
+        "predictor": "inference"
+      },
+      "SEQ": {
+        "mode": "seq",
+        "s_min": 1
+      },
+      "OR": {
+        "mode": "or",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "newest"
+      },
+      "OR_sp": {
+        "mode": "or",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      },
+      "FIS": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "newest",
+        "cancel_rule": "none",
+        "backpressure": true
+      },
+      "FIS_compat": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "early_backup": true,
+        "cancel_rule": "none",
+        "backpressure": true
+      },
+      "FIS_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true,
+        "cancel_rule": "none",
+        "backpressure": true
+      }
+    }
+  },
+  "server": "45.56.67.233",
+  "port": 4434,
+  "notes": "commit 3f16863; dorm desk, stationary; no netem; real Wi-Fi",
+  "status": "completed",
+  "started_wall_ns": 1796532645981328100,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "grasp_easy",
+      "cartpole_thrust",
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker",
+      "catapult",
+      "mjc_half_cheetah",
+      "mjc_swimmer",
+      "h17_unicycle",
+      "chain_lander",
+      "trampoline",
+      "car_launch"
+    ],
+    "active_task": null,
+    "min_infer_ms": 0.0
+  },
+  "reconnects": {},
+  "summary": {
+    "excluded_episodes": 0,
+    "RTC": {
+      "episodes": 90,
+      "success_pct": 65.55555555555556,
+      "stall_pct": 0.0,
+      "requests_per_s": 16.856857965876355,
+      "overrun_pct": 0.011079104808331486,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2517795669652108
+    },
+    "SEQ": {
+      "episodes": 90,
+      "success_pct": 67.77777777777777,
+      "stall_pct": 0.0,
+      "requests_per_s": 16.833720194133782,
+      "overrun_pct": 0.010550749103186326,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2238250282522927,
+      "paired_vs_RTC": {
+        "only_this": 13,
+        "only_baseline": 11,
+        "mcnemar_p": 0.8388197422027588
+      }
+    },
+    "OR": {
+      "episodes": 90,
+      "success_pct": 61.111111111111114,
+      "stall_pct": 0.33201909109773814,
+      "requests_per_s": 48.40215812409214,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 98.91072431218417,
+      "jump_p95_mean": 1.1610874868364485,
+      "paired_vs_RTC": {
+        "only_this": 12,
+        "only_baseline": 16,
+        "mcnemar_p": 0.5715881884098053
+      }
+    },
+    "OR_sp": {
+      "episodes": 90,
+      "success_pct": 82.22222222222223,
+      "stall_pct": 1.7989417989417988,
+      "requests_per_s": 47.63492063492063,
+      "overrun_pct": 0.010582010582010581,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2799173050643478,
+      "paired_vs_RTC": {
+        "only_this": 25,
+        "only_baseline": 10,
+        "mcnemar_p": 0.01667384780012071
+      }
+    },
+    "FIS": {
+      "episodes": 90,
+      "success_pct": 58.888888888888886,
+      "stall_pct": 0.18202042673677823,
+      "requests_per_s": 48.53372434017595,
+      "overrun_pct": 0.3337041156840934,
+      "stale_prefix_pct": 98.93523600439077,
+      "jump_p95_mean": 1.1406819220522244,
+      "paired_vs_RTC": {
+        "only_this": 13,
+        "only_baseline": 19,
+        "mcnemar_p": 0.37708558747544885
+      }
+    },
+    "FIS_compat": {
+      "episodes": 90,
+      "success_pct": 54.44444444444444,
+      "stall_pct": 0.45382585751978893,
+      "requests_per_s": 48.35883905013193,
+      "overrun_pct": 0.27440633245382584,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.1655542400044263,
+      "paired_vs_RTC": {
+        "only_this": 12,
+        "only_baseline": 22,
+        "mcnemar_p": 0.12144948495551944
+      }
+    },
+    "FIS_sp": {
+      "episodes": 90,
+      "success_pct": 80.0,
+      "stall_pct": 0.7905566385098549,
+      "requests_per_s": 48.18605154862465,
+      "overrun_pct": 0.30322720381199914,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2855181642389946,
+      "paired_vs_RTC": {
+        "only_this": 22,
+        "only_baseline": 9,
+        "mcnemar_p": 0.029449373483657837
+      }
+    }
+  },
+  "packet_trace": {
+    "error": "not recorded: the client was stopped during its final fetch; the client half of the datagram log was lost with the process, so the packet trace cannot be matched"
+  },
+  "server_requests": 52229,
+  "logs_fetched_after_stop": "server_requests.csv fetched separately after the client was stopped (server request log starts at the server restart just before this run); packet trace not recoverable"
+}
