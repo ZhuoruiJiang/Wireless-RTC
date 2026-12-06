@@ -127,8 +127,9 @@ class RtcServerProtocol(QuicConnectionProtocol):
             rid = self.rid_of_stream.get(event.stream_id)
             if rid is not None and self.book is not None:
                 self.book.reply_delivered(rid)
-            if self.mode == "fis":
-                self._reset(event.stream_id, event.error_code)
+            # Close our sending side (fis: a cancelled request; seq: the client closing an
+            # episode's shared stream), so the stream is discarded and its credit returns.
+            self._reset(event.stream_id, event.error_code)
 
     def _reset(self, stream_id, code):
         try:
@@ -786,6 +787,18 @@ class QuicRtcClient:
             proto.newest_received = None
             self.books[mode] = proto.book
             if proto.mode in ("seq", "or"):
+                # Close the episode's shared stream in both directions. Left open, every serial
+                # episode leaked one stream; after 128 (aioquic's max_streams_bidi) the peer grants
+                # no more, the next control stream never opens and initialize times out
+                # (live dorm run, walker pair 28 = the 129th serial episode).
+                sid = proto.shared_stream
+                if sid is not None:
+                    for close in (proto._quic.reset_stream, proto._quic.stop_stream):
+                        try:
+                            close(sid, EXPIRED)
+                        except Exception:
+                            pass
+                    proto.transmit()
                 proto.shared_stream = None
             done.set()
 

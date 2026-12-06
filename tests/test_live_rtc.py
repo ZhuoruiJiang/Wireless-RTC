@@ -332,5 +332,26 @@ class BackpressureTest(unittest.TestCase):
         self.assertGreaterEqual(seen["total"], 0.8 * result["requests"])   # lost uploads never arrive
 
 
+class ManyEpisodesTest(unittest.TestCase):
+    def test_serial_connection_survives_more_than_128_episodes(self):
+        # Each serial episode used to leak its shared stream; at 128 the server granted no
+        # more streams and the next initialize timed out.
+        server = LoopbackServer(FakeRegistry(infer_ms=1.0))
+        client = QuicRtcClient("127.0.0.1", server.port, ["seq"])
+        try:
+            client.control("seq", dict(operation="select_task", task="fake"))
+            for _ in range(140):
+                client.reset_book("seq")
+                epoch = client.next_rid()
+                init = client.control("seq", dict(operation="initialize", task="fake", observation=[0.0], seed=1,
+                                                   epoch=epoch), timeout=5.0)
+                result, _ = run_episode(client, "m", dict(mode="seq", s_min=1), toy_step, [0.0], 0,
+                                        init["actions"], 3, "fake", epoch=epoch)
+            self.assertGreater(result["requests"], 0)
+            self.assertLess(len(client.protocols["seq"]._quic._streams), 20)
+        finally:
+            client.close()
+
+
 if __name__ == "__main__":
     unittest.main()
