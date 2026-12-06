@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "label": "LIVE remote RTC over QUIC, ablation: RTC (vanilla: predicts inference time only), SEQ (wireless RTC: predicts full response time), OR, OR_sp, FIS (= OR + independent streams + cancellation + adaptive window), FIS_sp (= OR_sp + the same) | FIS/FIS_sp: backpressure, no upload cancellation (fis-adaptive 4e6cdb6)",
+  "label": "LIVE remote RTC over QUIC, ablation: RTC (vanilla: predicts inference time only), SEQ (wireless RTC: predicts full response time), OR, OR_sp, FIS (= OR + independent streams + cancellation + adaptive window), FIS_compat (= FIS + compatible adoption + early backup, no server prefix), FIS_sp (= OR_sp + the same = FIS_compat + server-held prefix) | FIS/FIS_sp: backpressure, no upload cancellation (fis-adaptive 4e6cdb6)",
   "tasks": [
     "catcher_v3",
     "hard_lunar_lander",
@@ -37,6 +37,15 @@
       "s_min": 1,
       "window": "adaptive",
       "adopt": "newest",
+      "cancel_rule": "none",
+      "backpressure": true
+    },
+    "FIS_compat": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "early_backup": true,
       "cancel_rule": "none",
       "backpressure": true
     },

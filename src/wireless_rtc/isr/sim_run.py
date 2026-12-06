@@ -661,7 +661,7 @@ def run(config, config_path, output):
         key = (c["trace"], c["extra_one_way_ms"], c["max_outage_ms"])
         if key not in links:
             links[key] = TraceLink(base / c["trace"], extra_one_way_ms=c["extra_one_way_ms"],
-                                   max_outage_ms=c["max_outage_ms"])
+                                   max_outage_ms=c["max_outage_ms"], sparse=bool(c.get("live_run")))
         traces.setdefault(c["trace"], links[key] if c["extra_one_way_ms"] == 0 else TraceLink(base / c["trace"]))
     service_ms = config.get("service_ms", 10.0)
     manifest = dict(kind="isr_trace_simulation", label=LABEL, config=config, status="running",

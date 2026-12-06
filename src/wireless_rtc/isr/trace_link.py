@@ -59,7 +59,8 @@ def _window_minima(rows, n_windows):
 
 
 class TraceLink:
-    def __init__(self, phase_dir, rtt_scale=1.0, extra_one_way_ms=0.0, max_outage_ms=None, bad_ms=100.0):
+    def __init__(self, phase_dir, rtt_scale=1.0, extra_one_way_ms=0.0, max_outage_ms=None, bad_ms=100.0,
+                 sparse=False):
         phase_dir = Path(phase_dir)
         up = _load(phase_dir / "packets_up.csv", "1")
         down = _load(phase_dir / "packets_down.csv", "2")
@@ -97,6 +98,11 @@ class TraceLink:
                 delays.append(one_way if one_way <= MAX_DELAY_MS else None)
             self.send_ms[name], self.delays[name] = sends, delays
         self.source = str(phase_dir)
+        # sparse: a trace of a live session's own datagrams (isr.live_rtc packet_trace), sent
+        # only when the method had something to send (gaps of 20-60 ms, longer between
+        # episodes), not every 5 ms. Waiting for the next recorded datagram would add the gap
+        # as delay; instead a packet takes the fate of the recorded datagram nearest in time.
+        self.sparse = sparse
         self.removed_ms = 0.0
         if max_outage_ms is not None:
             self._cap_outages(max_outage_ms, bad_ms)
@@ -158,6 +164,10 @@ class TraceLink:
         sends, delays = self.send_ms[direction], self.delays[direction]
         t = t_ms % self.duration_ms
         j = bisect.bisect_left(sends, t)
+        if self.sparse:
+            if j >= len(sends) or (j > 0 and t - sends[j - 1] < sends[j] - t):
+                j -= 1
+            return delays[j]
         if j >= len(sends):
             j = 0
             wait = self.duration_ms - t + sends[0]
