@@ -1,0 +1,71 @@
+Output: runs\final\live-rtc\strong\test\terry-dorm-clear-walkerfill-20261206-035607-397597Z
+mjc_walker ep 0 seq_s1: success=True stall=0 requests=68 adopted=66 busy=0
+mjc_walker ep 0 fis_sp: success=True stall=0 requests=164 adopted=161 busy=0
+mjc_walker ep 1 fis_sp: success=True stall=0 requests=172 adopted=168 busy=0
+mjc_walker ep 1 seq_s1: success=True stall=0 requests=73 adopted=71 busy=0
+mjc_walker ep 2 seq_s1: success=False stall=0 requests=95 adopted=93 busy=0
+mjc_walker ep 2 fis_sp: success=True stall=0 requests=167 adopted=163 busy=0
+mjc_walker ep 3 fis_sp: success=False stall=0 requests=135 adopted=130 busy=1
+mjc_walker ep 3 seq_s1: success=False stall=0 requests=91 adopted=89 busy=0
+mjc_walker ep 4 seq_s1: success=True stall=0 requests=71 adopted=69 busy=0
+mjc_walker ep 4 fis_sp: success=True stall=0 requests=156 adopted=152 busy=1
+mjc_walker ep 5 fis_sp: success=False stall=0 requests=152 adopted=146 busy=2
+mjc_walker ep 5 seq_s1: success=True stall=0 requests=71 adopted=69 busy=0
+mjc_walker ep 6 seq_s1: success=False stall=53 requests=72 adopted=64 busy=0
+mjc_walker ep 6 fis_sp: success=True stall=0 requests=143 adopted=139 busy=0
+mjc_walker ep 7 fis_sp: success=True stall=0 requests=184 adopted=180 busy=0
+mjc_walker ep 7 seq_s1: success=True stall=0 requests=74 adopted=72 busy=0
+mjc_walker ep 8 seq_s1: success=False stall=0 requests=89 adopted=87 busy=0
+mjc_walker ep 8 fis_sp: success=True stall=0 requests=133 adopted=129 busy=0
+mjc_walker ep 9 fis_sp: success=True stall=0 requests=141 adopted=137 busy=0
+mjc_walker ep 9 seq_s1: success=False stall=0 requests=50 adopted=48 busy=0
+mjc_walker ep 10 seq_s1: success=True stall=0 requests=60 adopted=58 busy=0
+mjc_walker ep 10 fis_sp: success=True stall=0 requests=228 adopted=221 busy=3
+mjc_walker ep 11 fis_sp: success=True stall=0 requests=136 adopted=131 busy=1
+mjc_walker ep 11 seq_s1: success=True stall=0 requests=55 adopted=53 busy=0
+mjc_walker ep 12 seq_s1: success=False stall=0 requests=69 adopted=67 busy=0
+mjc_walker ep 12 fis_sp: success=True stall=0 requests=184 adopted=180 busy=1
+mjc_walker ep 13 fis_sp: success=True stall=0 requests=155 adopted=151 busy=0
+mjc_walker ep 13 seq_s1: success=False stall=3 requests=83 adopted=81 busy=0
+mjc_walker ep 14 seq_s1: success=False stall=0 requests=88 adopted=86 busy=0
+mjc_walker ep 14 fis_sp: success=True stall=0 requests=153 adopted=150 busy=0
+mjc_walker ep 15 fis_sp: success=True stall=0 requests=233 adopted=229 busy=0
+mjc_walker ep 15 seq_s1: success=True stall=0 requests=74 adopted=72 busy=0
+mjc_walker ep 16 seq_s1: success=True stall=0 requests=66 adopted=64 busy=0
+mjc_walker ep 16 fis_sp: success=False stall=0 requests=155 adopted=152 busy=0
+mjc_walker ep 17 fis_sp: success=True stall=0 requests=163 adopted=157 busy=2
+mjc_walker ep 17 seq_s1: success=True stall=0 requests=62 adopted=60 busy=0
+mjc_walker ep 18 seq_s1: success=True stall=0 requests=76 adopted=74 busy=0
+mjc_walker ep 18 fis_sp: success=True stall=0 requests=157 adopted=153 busy=0
+mjc_walker ep 19 fis_sp: success=True stall=0 requests=216 adopted=213 busy=0
+mjc_walker ep 19 seq_s1: success=True stall=0 requests=57 adopted=55 busy=0
+mjc_walker ep 20 seq_s1: success=False stall=0 requests=41 adopted=39 busy=0
+mjc_walker ep 20 fis_sp: success=True stall=0 requests=155 adopted=151 busy=0
+mjc_walker ep 21 fis_sp: success=True stall=0 requests=156 adopted=152 busy=0
+mjc_walker ep 21 seq_s1: success=True stall=0 requests=53 adopted=51 busy=0
+{
+  "excluded_episodes": 0,
+  "seq_s1": {
+    "episodes": 22,
+    "success_pct": 59.09090909090909,
+    "stall_pct": 1.2741751990898749,
+    "requests_per_s": 17.4971558589306,
+    "overrun_pct": 1.7292377701934016,
+    "stale_prefix_pct": 0.0,
+    "jump_p95_mean": 1.508088993519955
+  },
+  "fis_sp": {
+    "episodes": 22,
+    "success_pct": 86.36363636363636,
+    "stall_pct": 0.0,
+    "requests_per_s": 49.24201407688143,
+    "overrun_pct": 3.086085544125609,
+    "stale_prefix_pct": 0.0,
+    "jump_p95_mean": 1.840106587980748,
+    "paired_vs_seq_s1": {
+      "only_this": 8,
+      "only_baseline": 2,
+      "mcnemar_p": 0.109375
+    }
+  }
+}

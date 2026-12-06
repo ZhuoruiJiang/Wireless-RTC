@@ -1,0 +1,91 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE remote RTC over QUIC: tuned serial baseline vs freshness-first + adaptive window with server-held prefix",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "seed": 42,
+    "episodes_per_task": 25,
+    "methods": {
+      "seq_s1": {
+        "mode": "seq",
+        "s_min": 1
+      },
+      "fis_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true,
+        "cancel_rule": "none",
+        "backpressure": true
+      }
+    }
+  },
+  "server": "45.56.120.177",
+  "port": 4434,
+  "notes": "terry linode 45.56.120.177; commit 4e6cdb6 (backpressure, cancel_rule none); dorm desk, stationary, utexas 5 GHz; netem loss3 on server (UDP 4434/TCP 8766, both directions)",
+  "status": "completed",
+  "started_wall_ns": 1796527505691236700,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "active_task": null,
+    "min_infer_ms": 0.0
+  },
+  "reconnects": {},
+  "summary": {
+    "excluded_episodes": 0,
+    "seq_s1": {
+      "episodes": 75,
+      "success_pct": 38.666666666666664,
+      "stall_pct": 10.015271061338764,
+      "requests_per_s": 13.788495800458133,
+      "overrun_pct": 0.012725884448969204,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.0773984374119998
+    },
+    "fis_sp": {
+      "episodes": 75,
+      "success_pct": 70.66666666666667,
+      "stall_pct": 2.9267679939706066,
+      "requests_per_s": 37.501570154503206,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2293072742090727,
+      "paired_vs_seq_s1": {
+        "only_this": 29,
+        "only_baseline": 5,
+        "mcnemar_p": 3.8558151572942734e-05
+      }
+    }
+  },
+  "server_requests": 8108,
+  "packet_trace": {
+    "up": {
+      "datagrams": 58160,
+      "lost_pct": 2.9453232462173315
+    },
+    "down": {
+      "datagrams": 37201,
+      "lost_pct": 3.0778742506921857
+    }
+  },
+  "ended_wall_ns": 1796527997792996400
+}

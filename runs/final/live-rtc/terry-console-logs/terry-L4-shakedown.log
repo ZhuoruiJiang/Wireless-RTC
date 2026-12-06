@@ -1,0 +1,84 @@
+Output: runs\final\live-rtc\strong\development\terry-L4-shakedown-20261206-041854-765473Z
+catcher_v3 ep 0 SEQ: success=True stall=0 requests=24 adopted=22 busy=0
+catcher_v3 ep 0 OR: success=False stall=0 requests=65 adopted=62 busy=0
+catcher_v3 ep 0 OR_sp: success=False stall=0 requests=79 adopted=76 busy=0
+catcher_v3 ep 0 FIS_compat: success=True stall=0 requests=64 adopted=29 busy=1
+catcher_v3 ep 0 FIS_sp: success=False stall=0 requests=90 adopted=87 busy=0
+hard_lunar_lander ep 0 SEQ: success=False stall=0 requests=14 adopted=12 busy=0
+hard_lunar_lander ep 0 OR: success=True stall=0 requests=45 adopted=42 busy=0
+hard_lunar_lander ep 0 OR_sp: success=True stall=0 requests=45 adopted=41 busy=0
+hard_lunar_lander ep 0 FIS_compat: success=True stall=0 requests=42 adopted=19 busy=0
+hard_lunar_lander ep 0 FIS_sp: success=True stall=0 requests=41 adopted=38 busy=0
+mjc_walker ep 0 SEQ: success=True stall=0 requests=61 adopted=59 busy=0
+mjc_walker ep 0 OR: success=True stall=0 requests=172 adopted=169 busy=0
+mjc_walker ep 0 OR_sp: success=True stall=5 requests=204 adopted=191 busy=9
+mjc_walker ep 0 FIS_compat: success=True stall=0 requests=170 adopted=79 busy=0
+mjc_walker ep 0 FIS_sp: success=True stall=0 requests=205 adopted=197 busy=5
+{
+  "excluded_episodes": 0,
+  "SEQ": {
+    "episodes": 3,
+    "success_pct": 66.66666666666667,
+    "stall_pct": 0.0,
+    "requests_per_s": 17.1280276816609,
+    "overrun_pct": 0.3460207612456747,
+    "stale_prefix_pct": 0.0,
+    "jump_p95_mean": 1.2898656829878339
+  },
+  "OR": {
+    "episodes": 3,
+    "success_pct": 66.66666666666667,
+    "stall_pct": 0.0,
+    "requests_per_s": 49.82332155477032,
+    "overrun_pct": 0.0,
+    "stale_prefix_pct": 98.53479853479854,
+    "jump_p95_mean": 1.414400102478753,
+    "paired_vs_SEQ": {
+      "only_this": 1,
+      "only_baseline": 1,
+      "mcnemar_p": 1.0
+    }
+  },
+  "OR_sp": {
+    "episodes": 3,
+    "success_pct": 66.66666666666667,
+    "stall_pct": 1.5151515151515151,
+    "requests_per_s": 49.6969696969697,
+    "overrun_pct": 0.0,
+    "stale_prefix_pct": 0.0,
+    "jump_p95_mean": 1.2364695353817006,
+    "paired_vs_SEQ": {
+      "only_this": 1,
+      "only_baseline": 1,
+      "mcnemar_p": 1.0
+    }
+  },
+  "FIS_compat": {
+    "episodes": 3,
+    "success_pct": 100.0,
+    "stall_pct": 0.0,
+    "requests_per_s": 49.11032028469751,
+    "overrun_pct": 0.0,
+    "stale_prefix_pct": 0.0,
+    "jump_p95_mean": 1.2044659573005478,
+    "paired_vs_SEQ": {
+      "only_this": 1,
+      "only_baseline": 0,
+      "mcnemar_p": 1.0
+    }
+  },
+  "FIS_sp": {
+    "episodes": 3,
+    "success_pct": 66.66666666666667,
+    "stall_pct": 0.0,
+    "requests_per_s": 49.85163204747774,
+    "overrun_pct": 0.0,
+    "stale_prefix_pct": 0.0,
+    "jump_p95_mean": 1.2344597558257742,
+    "paired_vs_SEQ": {
+      "only_this": 1,
+      "only_baseline": 1,
+      "mcnemar_p": 1.0
+    }
+  }
+}

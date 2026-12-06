@@ -1,0 +1,177 @@
+Output: runs\final\live-rtc\strong\test\terry-dorm-delay30-new-20261206-033736-687474Z
+catcher_v3 ep 0 seq_s1: success=False stall=61 requests=13 adopted=10 busy=0
+catcher_v3 ep 0 fis_sp: success=False stall=11 requests=100 adopted=89 busy=1
+catcher_v3 ep 1 fis_sp: success=False stall=2 requests=50 adopted=44 busy=0
+catcher_v3 ep 1 seq_s1: success=False stall=76 requests=20 adopted=18 busy=0
+catcher_v3 ep 2 seq_s1: success=False stall=122 requests=32 adopted=30 busy=0
+catcher_v3 ep 2 fis_sp: success=False stall=4 requests=116 adopted=110 busy=0
+catcher_v3 ep 3 fis_sp: success=False stall=2 requests=56 adopted=50 busy=0
+catcher_v3 ep 3 seq_s1: success=False stall=64 requests=17 adopted=15 busy=0
+catcher_v3 ep 4 seq_s1: success=False stall=42 requests=12 adopted=10 busy=0
+catcher_v3 ep 4 fis_sp: success=True stall=2 requests=55 adopted=49 busy=0
+catcher_v3 ep 5 fis_sp: success=False stall=6 requests=53 adopted=46 busy=0
+catcher_v3 ep 5 seq_s1: success=False stall=64 requests=17 adopted=15 busy=0
+catcher_v3 ep 6 seq_s1: success=False stall=115 requests=30 adopted=28 busy=0
+catcher_v3 ep 6 fis_sp: success=False stall=3 requests=59 adopted=52 busy=0
+catcher_v3 ep 7 fis_sp: success=False stall=2 requests=56 adopted=50 busy=0
+catcher_v3 ep 7 seq_s1: success=False stall=87 requests=23 adopted=21 busy=0
+catcher_v3 ep 8 seq_s1: success=False stall=57 requests=16 adopted=14 busy=0
+catcher_v3 ep 8 fis_sp: success=False stall=2 requests=54 adopted=48 busy=0
+catcher_v3 ep 9 fis_sp: success=False stall=3 requests=55 adopted=49 busy=0
+catcher_v3 ep 9 seq_s1: success=False stall=57 requests=16 adopted=14 busy=0
+catcher_v3 ep 10 seq_s1: success=False stall=60 requests=16 adopted=14 busy=0
+catcher_v3 ep 10 fis_sp: success=False stall=4 requests=66 adopted=59 busy=0
+catcher_v3 ep 11 fis_sp: success=False stall=5 requests=69 adopted=63 busy=0
+catcher_v3 ep 11 seq_s1: success=False stall=80 requests=22 adopted=20 busy=0
+catcher_v3 ep 12 seq_s1: success=False stall=58 requests=16 adopted=14 busy=0
+catcher_v3 ep 12 fis_sp: success=False stall=4 requests=67 adopted=61 busy=0
+catcher_v3 ep 13 fis_sp: success=True stall=3 requests=62 adopted=56 busy=0
+catcher_v3 ep 13 seq_s1: success=False stall=92 requests=25 adopted=23 busy=0
+catcher_v3 ep 14 seq_s1: success=False stall=77 requests=21 adopted=19 busy=0
+catcher_v3 ep 14 fis_sp: success=False stall=5 requests=55 adopted=49 busy=0
+catcher_v3 ep 15 fis_sp: success=True stall=4 requests=65 adopted=58 busy=0
+catcher_v3 ep 15 seq_s1: success=False stall=76 requests=21 adopted=19 busy=0
+catcher_v3 ep 16 seq_s1: success=False stall=142 requests=37 adopted=35 busy=0
+catcher_v3 ep 16 fis_sp: success=False stall=3 requests=54 adopted=48 busy=0
+catcher_v3 ep 17 fis_sp: success=False stall=6 requests=47 adopted=40 busy=0
+catcher_v3 ep 17 seq_s1: success=False stall=48 requests=14 adopted=12 busy=0
+catcher_v3 ep 18 seq_s1: success=False stall=65 requests=18 adopted=16 busy=0
+catcher_v3 ep 18 fis_sp: success=False stall=5 requests=56 adopted=49 busy=1
+catcher_v3 ep 19 fis_sp: success=False stall=6 requests=58 adopted=50 busy=2
+catcher_v3 ep 19 seq_s1: success=False stall=76 requests=21 adopted=19 busy=0
+catcher_v3 ep 20 seq_s1: success=False stall=119 requests=31 adopted=29 busy=0
+catcher_v3 ep 20 fis_sp: success=False stall=1 requests=54 adopted=48 busy=0
+catcher_v3 ep 21 fis_sp: success=True stall=3 requests=53 adopted=46 busy=0
+catcher_v3 ep 21 seq_s1: success=False stall=88 requests=24 adopted=22 busy=0
+catcher_v3 ep 22 seq_s1: success=False stall=59 requests=16 adopted=14 busy=0
+catcher_v3 ep 22 fis_sp: success=True stall=2 requests=59 adopted=53 busy=0
+catcher_v3 ep 23 fis_sp: success=False stall=3 requests=56 adopted=50 busy=0
+catcher_v3 ep 23 seq_s1: success=False stall=75 requests=20 adopted=18 busy=0
+catcher_v3 ep 24 seq_s1: success=False stall=70 requests=19 adopted=17 busy=0
+catcher_v3 ep 24 fis_sp: success=True stall=3 requests=56 adopted=49 busy=0
+hard_lunar_lander ep 0 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 0 fis_sp: success=False stall=4 requests=26 adopted=20 busy=0
+hard_lunar_lander ep 1 fis_sp: success=False stall=5 requests=61 adopted=55 busy=0
+hard_lunar_lander ep 1 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 2 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 2 fis_sp: success=False stall=1 requests=70 adopted=64 busy=0
+hard_lunar_lander ep 3 fis_sp: success=True stall=3 requests=45 adopted=38 busy=1
+hard_lunar_lander ep 3 seq_s1: success=False stall=37 requests=11 adopted=9 busy=0
+hard_lunar_lander ep 4 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 4 fis_sp: success=True stall=2 requests=34 adopted=28 busy=0
+hard_lunar_lander ep 5 fis_sp: success=True stall=2 requests=46 adopted=40 busy=0
+hard_lunar_lander ep 5 seq_s1: success=False stall=42 requests=12 adopted=10 busy=0
+hard_lunar_lander ep 6 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 6 fis_sp: success=True stall=4 requests=30 adopted=24 busy=0
+hard_lunar_lander ep 7 fis_sp: success=False stall=3 requests=26 adopted=21 busy=0
+hard_lunar_lander ep 7 seq_s1: success=False stall=29 requests=9 adopted=7 busy=0
+hard_lunar_lander ep 8 seq_s1: success=False stall=19 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 8 fis_sp: success=True stall=4 requests=38 adopted=31 busy=0
+hard_lunar_lander ep 9 fis_sp: success=True stall=1 requests=33 adopted=27 busy=0
+hard_lunar_lander ep 9 seq_s1: success=False stall=25 requests=8 adopted=6 busy=0
+hard_lunar_lander ep 10 seq_s1: success=False stall=20 requests=7 adopted=5 busy=0
+hard_lunar_lander ep 10 fis_sp: success=True stall=3 requests=53 adopted=47 busy=0
+hard_lunar_lander ep 11 fis_sp: success=False stall=4 requests=33 adopted=27 busy=0
+hard_lunar_lander ep 11 seq_s1: success=False stall=26 requests=8 adopted=6 busy=0
+hard_lunar_lander ep 12 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 12 fis_sp: success=True stall=4 requests=31 adopted=25 busy=0
+hard_lunar_lander ep 13 fis_sp: success=False stall=5 requests=24 adopted=18 busy=0
+hard_lunar_lander ep 13 seq_s1: success=False stall=38 requests=11 adopted=9 busy=0
+hard_lunar_lander ep 14 seq_s1: success=False stall=28 requests=9 adopted=7 busy=0
+hard_lunar_lander ep 14 fis_sp: success=True stall=4 requests=45 adopted=39 busy=0
+hard_lunar_lander ep 15 fis_sp: success=False stall=6 requests=24 adopted=18 busy=0
+hard_lunar_lander ep 15 seq_s1: success=False stall=34 requests=10 adopted=8 busy=0
+hard_lunar_lander ep 16 seq_s1: success=False stall=30 requests=9 adopted=7 busy=0
+hard_lunar_lander ep 16 fis_sp: success=True stall=2 requests=36 adopted=29 busy=0
+hard_lunar_lander ep 17 fis_sp: success=False stall=1 requests=49 adopted=43 busy=0
+hard_lunar_lander ep 17 seq_s1: success=False stall=39 requests=11 adopted=9 busy=0
+hard_lunar_lander ep 18 seq_s1: success=False stall=26 requests=8 adopted=6 busy=0
+hard_lunar_lander ep 18 fis_sp: success=False stall=3 requests=66 adopted=59 busy=0
+hard_lunar_lander ep 19 fis_sp: success=False stall=5 requests=36 adopted=30 busy=0
+hard_lunar_lander ep 19 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 20 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 20 fis_sp: success=True stall=2 requests=35 adopted=29 busy=0
+hard_lunar_lander ep 21 fis_sp: success=False stall=2 requests=43 adopted=37 busy=0
+hard_lunar_lander ep 21 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 22 seq_s1: success=False stall=16 requests=6 adopted=4 busy=0
+hard_lunar_lander ep 22 fis_sp: success=False stall=6 requests=33 adopted=27 busy=0
+hard_lunar_lander ep 23 fis_sp: success=True stall=4 requests=28 adopted=23 busy=0
+hard_lunar_lander ep 23 seq_s1: success=False stall=28 requests=9 adopted=7 busy=0
+hard_lunar_lander ep 24 seq_s1: success=False stall=34 requests=10 adopted=8 busy=0
+hard_lunar_lander ep 24 fis_sp: success=True stall=5 requests=29 adopted=24 busy=0
+mjc_walker ep 0 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 0 fis_sp: success=False stall=4 requests=243 adopted=237 busy=0
+mjc_walker ep 1 fis_sp: success=True stall=2 requests=128 adopted=122 busy=0
+mjc_walker ep 1 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 2 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 2 fis_sp: success=False stall=3 requests=75 adopted=69 busy=0
+mjc_walker ep 3 fis_sp: success=False stall=7 requests=242 adopted=236 busy=0
+mjc_walker ep 3 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 4 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 4 fis_sp: success=False stall=24 requests=109 adopted=85 busy=7
+mjc_walker ep 5 fis_sp: success=False stall=10 requests=216 adopted=206 busy=1
+mjc_walker ep 5 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 6 seq_s1: success=False stall=81 requests=22 adopted=20 busy=0
+mjc_walker ep 6 fis_sp: success=True stall=4 requests=187 adopted=180 busy=1
+mjc_walker ep 7 fis_sp: success=True stall=4 requests=172 adopted=165 busy=1
+mjc_walker ep 7 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 8 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 8 fis_sp: success=False stall=2 requests=120 adopted=113 busy=0
+mjc_walker ep 9 fis_sp: success=False stall=4 requests=243 adopted=237 busy=0
+mjc_walker ep 9 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 10 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 10 fis_sp: success=False stall=5 requests=241 adopted=232 busy=2
+mjc_walker ep 11 fis_sp: success=True stall=5 requests=155 adopted=149 busy=0
+mjc_walker ep 11 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 12 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 12 fis_sp: success=False stall=5 requests=243 adopted=237 busy=0
+mjc_walker ep 13 fis_sp: success=True stall=2 requests=166 adopted=159 busy=0
+mjc_walker ep 13 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 14 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 14 fis_sp: success=False stall=3 requests=243 adopted=237 busy=0
+mjc_walker ep 15 fis_sp: success=True stall=2 requests=161 adopted=154 busy=1
+mjc_walker ep 15 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 16 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 16 fis_sp: success=False stall=4 requests=242 adopted=231 busy=5
+mjc_walker ep 17 fis_sp: success=False stall=5 requests=241 adopted=235 busy=0
+mjc_walker ep 17 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 18 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 18 fis_sp: success=False stall=5 requests=241 adopted=235 busy=0
+mjc_walker ep 19 fis_sp: success=False stall=5 requests=241 adopted=232 busy=2
+mjc_walker ep 19 seq_s1: success=False stall=168 requests=43 adopted=41 busy=0
+mjc_walker ep 20 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 20 fis_sp: success=False stall=5 requests=243 adopted=235 busy=2
+mjc_walker ep 21 fis_sp: success=True stall=5 requests=180 adopted=173 busy=0
+mjc_walker ep 21 seq_s1: success=False stall=165 requests=43 adopted=41 busy=0
+mjc_walker ep 22 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 22 fis_sp: success=False stall=5 requests=39 adopted=32 busy=0
+mjc_walker ep 23 fis_sp: success=False stall=7 requests=241 adopted=233 busy=1
+mjc_walker ep 23 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 24 seq_s1: success=False stall=166 requests=43 adopted=41 busy=0
+mjc_walker ep 24 fis_sp: success=False stall=5 requests=241 adopted=233 busy=1
+{
+  "excluded_episodes": 0,
+  "seq_s1": {
+    "episodes": 75,
+    "success_pct": 0.0,
+    "stall_pct": 63.41486810551559,
+    "requests_per_s": 8.484412470023981,
+    "overrun_pct": 0.27817745803357313,
+    "stale_prefix_pct": 0.0,
+    "jump_p95_mean": null
+  },
+  "fis_sp": {
+    "episodes": 75,
+    "success_pct": 34.666666666666664,
+    "stall_pct": 3.7209858817899018,
+    "requests_per_s": 44.01770758554678,
+    "overrun_pct": 1.1246709739172052,
+    "stale_prefix_pct": 0.0,
+    "jump_p95_mean": 1.0960409240276996,
+    "paired_vs_seq_s1": {
+      "only_this": 26,
+      "only_baseline": 0,
+      "mcnemar_p": 2.9802322387695312e-08
+    }
+  }
+}

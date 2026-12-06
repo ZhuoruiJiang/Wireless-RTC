@@ -1,0 +1,87 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE remote RTC over QUIC: tuned serial baseline vs freshness-first + adaptive window with server-held prefix",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "seed": 42,
+    "episodes_per_task": 3,
+    "methods": {
+      "seq_s1": {
+        "mode": "seq",
+        "s_min": 1
+      },
+      "fis_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      }
+    }
+  },
+  "server": "45.56.120.177",
+  "port": 4434,
+  "notes": "terry linode 45.56.120.177, eduroam, stationary; netem clear",
+  "status": "completed",
+  "started_wall_ns": 1796523870271694100,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "active_task": null
+  },
+  "reconnects": {},
+  "summary": {
+    "excluded_episodes": 0,
+    "seq_s1": {
+      "episodes": 9,
+      "success_pct": 66.66666666666667,
+      "stall_pct": 0.0,
+      "requests_per_s": 16.892596454640252,
+      "overrun_pct": 0.10427528675703858,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.1912421800733897
+    },
+    "fis_sp": {
+      "episodes": 9,
+      "success_pct": 100.0,
+      "stall_pct": 0.0,
+      "requests_per_s": 48.55233853006681,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.320884204661443,
+      "paired_vs_seq_s1": {
+        "only_this": 3,
+        "only_baseline": 0,
+        "mcnemar_p": 0.25
+      }
+    }
+  },
+  "packet_trace": {
+    "up": {
+      "datagrams": 7604,
+      "lost_pct": 0.052603892688058915
+    },
+    "down": {
+      "datagrams": 2903,
+      "lost_pct": 0.0
+    }
+  },
+  "ended_wall_ns": 1796523994749796400
+}

@@ -1,0 +1,23 @@
+Output: runs\final\live-rtc\strong\test\terry-dorm-delay45-20261206-032149-078325Z
+{
+  "excluded_episodes": 0
+}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Users\terrywang\Desktop\CS386W_HW3\Wireless-RTC-repro\src\wireless_rtc\isr\live_rtc.py", line 1158, in <module>
+    
+  File "C:\Users\terrywang\Desktop\CS386W_HW3\Wireless-RTC-repro\src\wireless_rtc\isr\live_rtc.py", line 1153, in main
+    with Path(path).open("w", newline="", encoding="utf-8") as f:
+  File "C:\Users\terrywang\Desktop\CS386W_HW3\Wireless-RTC-repro\src\wireless_rtc\isr\live_rtc.py", line 979, in run_session
+    age_hist[horizon if empty else offset] += 1
+                           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\terrywang\Desktop\CS386W_HW3\Wireless-RTC-repro\src\wireless_rtc\isr\live_rtc.py", line 697, in control
+    try:
+    ^^^^^
+  File "C:\Users\terrywang\AppData\Roaming\uv\python\cpython-3.11.18-windows-x86_64-none\Lib\concurrent\futures\_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\terrywang\AppData\Roaming\uv\python\cpython-3.11.18-windows-x86_64-none\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    raise self._exception
+TimeoutError

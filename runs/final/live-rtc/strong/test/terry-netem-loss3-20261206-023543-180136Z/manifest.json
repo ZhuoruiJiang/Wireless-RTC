@@ -1,0 +1,99 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE remote RTC over QUIC: tuned serial baseline vs freshness-first + adaptive window with server-held prefix",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "seed": 42,
+    "episodes_per_task": 25,
+    "methods": {
+      "seq_s1": {
+        "mode": "seq",
+        "s_min": 1
+      },
+      "fis_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      }
+    }
+  },
+  "server": "45.56.120.177",
+  "port": 4434,
+  "notes": "terry linode 45.56.120.177, eduroam, stationary; netem loss3 on server (TCP 8766/UDP 4434, both directions)",
+  "status": "completed",
+  "started_wall_ns": 1796524543205812100,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "active_task": "mjc_walker",
+    "task": "mjc_walker",
+    "horizon": 8,
+    "action_dim": 6,
+    "observation_dim": 679,
+    "level": "worlds/l/mjc_walker.json",
+    "level_sha256": "ec439be32710102d66df2be05977f4a6881de9ce8884bb48af0c833cb3673043",
+    "checkpoint_sha256": "7c0f6afa298f7eb09a91e1355b9cd94823935ec0590fe94a3e3dbdac01dc98f6",
+    "parameters": 3072006,
+    "jax_version": "0.4.35",
+    "devices": [
+      "TFRT_CPU_0"
+    ]
+  },
+  "reconnects": {},
+  "summary": {
+    "excluded_episodes": 0,
+    "seq_s1": {
+      "episodes": 75,
+      "success_pct": 60.0,
+      "stall_pct": 4.391451654938754,
+      "requests_per_s": 15.018243419338026,
+      "overrun_pct": 0.013031013812874642,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.1567660651520781
+    },
+    "fis_sp": {
+      "episodes": 75,
+      "success_pct": 21.333333333333332,
+      "stall_pct": 45.45802989651207,
+      "requests_per_s": 46.965631787402586,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.1289250011028198,
+      "paired_vs_seq_s1": {
+        "only_this": 3,
+        "only_baseline": 32,
+        "mcnemar_p": 4.176981747150421e-07
+      }
+    }
+  },
+  "packet_trace": {
+    "up": {
+      "datagrams": 59854,
+      "lost_pct": 2.9739031643666256
+    },
+    "down": {
+      "datagrams": 39590,
+      "lost_pct": 3.010861328618338
+    }
+  },
+  "ended_wall_ns": 1796525000632838600
+}

@@ -1,0 +1,156 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE ablation (5 methods: SEQ, OR, OR_sp, FIS_compat, FIS_sp), derived from configs/live_rtc_ablation.json @22d9033",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "seed": 42,
+    "episodes_per_task": 1,
+    "methods": {
+      "SEQ": {
+        "mode": "seq",
+        "s_min": 1
+      },
+      "OR": {
+        "mode": "or",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "newest"
+      },
+      "OR_sp": {
+        "mode": "or",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      },
+      "FIS_compat": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "early_backup": true,
+        "cancel_rule": "none",
+        "backpressure": true
+      },
+      "FIS_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true,
+        "cancel_rule": "none",
+        "backpressure": true
+      }
+    }
+  },
+  "server": "45.56.120.177",
+  "port": 4434,
+  "notes": "terry linode; commit 22d9033; 5-method ablation shakedown; dorm utexas 5 GHz; netem clear",
+  "status": "completed",
+  "started_wall_ns": 1796530734783650700,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "active_task": null,
+    "min_infer_ms": 0.0
+  },
+  "reconnects": {},
+  "summary": {
+    "excluded_episodes": 0,
+    "SEQ": {
+      "episodes": 3,
+      "success_pct": 66.66666666666667,
+      "stall_pct": 0.0,
+      "requests_per_s": 17.1280276816609,
+      "overrun_pct": 0.3460207612456747,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2898656829878339
+    },
+    "OR": {
+      "episodes": 3,
+      "success_pct": 66.66666666666667,
+      "stall_pct": 0.0,
+      "requests_per_s": 49.82332155477032,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 98.53479853479854,
+      "jump_p95_mean": 1.414400102478753,
+      "paired_vs_SEQ": {
+        "only_this": 1,
+        "only_baseline": 1,
+        "mcnemar_p": 1.0
+      }
+    },
+    "OR_sp": {
+      "episodes": 3,
+      "success_pct": 66.66666666666667,
+      "stall_pct": 1.5151515151515151,
+      "requests_per_s": 49.6969696969697,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2364695353817006,
+      "paired_vs_SEQ": {
+        "only_this": 1,
+        "only_baseline": 1,
+        "mcnemar_p": 1.0
+      }
+    },
+    "FIS_compat": {
+      "episodes": 3,
+      "success_pct": 100.0,
+      "stall_pct": 0.0,
+      "requests_per_s": 49.11032028469751,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2044659573005478,
+      "paired_vs_SEQ": {
+        "only_this": 1,
+        "only_baseline": 0,
+        "mcnemar_p": 1.0
+      }
+    },
+    "FIS_sp": {
+      "episodes": 3,
+      "success_pct": 66.66666666666667,
+      "stall_pct": 0.0,
+      "requests_per_s": 49.85163204747774,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2344597558257742,
+      "paired_vs_SEQ": {
+        "only_this": 1,
+        "only_baseline": 1,
+        "mcnemar_p": 1.0
+      }
+    }
+  },
+  "packet_trace": {
+    "up": {
+      "datagrams": 8294,
+      "lost_pct": 0.06028454304316373
+    },
+    "down": {
+      "datagrams": 3145,
+      "lost_pct": 0.0
+    }
+  },
+  "server_requests": 1321,
+  "ended_wall_ns": 1796530825355301900
+}
