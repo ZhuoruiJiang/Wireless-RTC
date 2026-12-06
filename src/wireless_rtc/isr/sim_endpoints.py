@@ -184,7 +184,8 @@ class SimEndpoints:
         for other in list(self.server_book.sending):
             if self.sim.sender_finished(SERVER, self.stream_of.get(other, -1)):
                 self.server_book.reply_delivered(other)
-        for other in self.server_book.finished(rid, tick):
+        superseded = self.server_book.finished(rid, tick)
+        for other in ([] if getattr(self, "keep_superseded_replies", False) else superseded):
             try:
                 quic.reset_stream(self.stream_of[other], SUPERSEDED)
             except Exception:

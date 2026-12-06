@@ -50,6 +50,11 @@ from aioquic.quic.events import (ConnectionTerminated, ProtocolNegotiated, StopS
 from wireless_rtc.client.schedule import delay_steps
 from wireless_rtc.isr.logic import ClientBook, ServerBook, REASONS, STALE_AT_SERVER, SUPERSEDED
 from wireless_rtc.isr.live_quic import _sender_finished, run_precise, self_signed
+from wireless_rtc.network.packet_trace import Clock
+
+# Wall-clock ns that advance with perf_counter: WALL.now() on Windows / Python 3.11
+# (GetSystemTimeAsFileTime) can tick in 15.6 ms steps, too coarse for packet traces.
+WALL = Clock()
 
 ALPN = {"seq": "wrtc-rtc-seq", "fis": "wrtc-rtc-fis"}
 BOOK_MODE = {"seq": "or", "fis": "fis"}          # seq shares one reliable stream, like OR
@@ -61,7 +66,7 @@ LABEL = "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the lapto
 
 
 def pack(kind, request_id, tick, obj=None):
-    body = HEADER.pack(kind, request_id, tick, time.time_ns())
+    body = HEADER.pack(kind, request_id, tick, WALL.now())
     if obj is not None:
         body += json.dumps(obj, separators=(",", ":"), allow_nan=False).encode("utf-8")
     return struct.pack("!I", len(body)) + body
@@ -106,7 +111,7 @@ class RtcServerProtocol(QuicConnectionProtocol):
                 if kind == CONTROL:
                     self._control(event.stream_id, rid, obj)
                 elif kind == REQUEST:
-                    self._request(event.stream_id, rid, tick, obj, time.time_ns())
+                    self._request(event.stream_id, rid, tick, obj, WALL.now())
             if event.end_stream:
                 self.buffers.pop(event.stream_id, None)
         elif isinstance(event, StreamReset):
@@ -151,17 +156,17 @@ class RtcServerProtocol(QuicConnectionProtocol):
                     self.keys[obj["task"]] = jax.random.fold_in(jax.random.key(obj["seed"]), 2)
                 return result
             if op == "datagram_log":     # since < 0: only the current length
-                records = self.datagram_log.records
-                since = obj.get("since", -1)
+                log, since = self.datagram_log, obj.get("since", -1)
                 if since < 0:
-                    return dict(total=len(records), records=[])
-                return dict(total=len(records), records=records[since:since + obj.get("limit", 20000)])
+                    return dict(total=log.total, records=[])
+                return dict(total=log.total, records=log.since(since, obj.get("limit", 20000)))
             raise ValueError(f"Unknown control operation {op}")
 
         def done(fut):
             try:
                 reply = dict(status="ok", **fut.result())
                 if obj.get("operation") == "initialize":   # ticks restart at 0 every episode
+                    self.epoch = obj.get("epoch")
                     for other in list(self.book.sending):
                         self._reset(self.stream_of.get(other, -1), SUPERSEDED)
                     self.book = ServerBook(BOOK_MODE[self.mode])
@@ -175,6 +180,11 @@ class RtcServerProtocol(QuicConnectionProtocol):
 
     def _request(self, stream_id, rid, tick, obj, recv_ns):
         self.stream_of[rid] = stream_id
+        if obj.get("epoch") != getattr(self, "epoch", None):
+            # A late request from an earlier episode (ticks restart every episode):
+            # it must not reach the fresh book, where it would make new ticks look stale.
+            self._reset(stream_id, STALE_AT_SERVER)
+            return
         decision = self.book.arrived(tick)
         if decision == "stale":
             self._reset(stream_id, STALE_AT_SERVER)
@@ -196,7 +206,8 @@ class RtcServerProtocol(QuicConnectionProtocol):
                 zero = [0.0] * len(actions[0])
                 obj = dict(obj, previous_actions=list(actions[offset:]) + [zero] * offset,
                            overlap_steps=horizon - offset,
-                           predicted_steps=min(obj["predicted_steps"], horizon - offset))
+                           predicted_steps=min(obj.get("predicted_steps_raw", obj["predicted_steps"]),
+                                               horizon - offset))
                 prefix_tick = last_tick
 
         def work():
@@ -212,15 +223,19 @@ class RtcServerProtocol(QuicConnectionProtocol):
             for other in list(self.book.sending):
                 if _sender_finished(self._quic, self.stream_of.get(other, -1)):
                     self.book.reply_delivered(other)
-            for other in self.book.finished(rid, tick):
-                self._reset(self.stream_of[other], SUPERSEDED)
+            superseded = self.book.finished(rid, tick)
+            if not obj.get("server_prefix"):
+                # With a server-held prefix the newer chunk continues the older reply:
+                # resetting that reply would leave the robot without the chunk it needs.
+                for other in superseded:
+                    self._reset(self.stream_of[other], SUPERSEDED)
             if stream_id in self.dead:
                 self.book.reply_delivered(rid)
                 return
             try:
                 result, infer_ms = fut.result()
                 reply = dict(actions=result["actions"], inference_ms=infer_ms, server_recv_ns=recv_ns,
-                             server_reply_ns=time.time_ns(), prefix_tick=prefix_tick,
+                             server_reply_ns=WALL.now(), prefix_tick=prefix_tick,
                              predicted_steps=obj.get("predicted_steps"))
                 self.last_chunk = (result["actions"], tick)
             except Exception as exc:
@@ -295,11 +310,23 @@ class DatagramLog:
     client's and the server's logs gives each datagram's one-way delay or loss: a
     packet trace of the live traffic itself (write_packet_trace), with no probe load."""
 
-    def __init__(self):
-        self.records = []
+    def __init__(self, cap=None):
+        self.records, self.base, self.cap = [], 0, cap   # base: absolute index of records[0]
+
+    @property
+    def total(self):
+        return self.base + len(self.records)
+
+    def since(self, index, limit):
+        start = max(0, index - self.base)
+        return self.records[start:start + limit]
 
     def note(self, direction, data, addr=None):
-        self.records.append((time.time_ns(), direction, len(data), hashlib.blake2b(data, digest_size=8).hexdigest(),
+        if self.cap is not None and len(self.records) >= self.cap:   # long-lived server: drop the oldest half
+            half = len(self.records) // 2
+            del self.records[:half]
+            self.base += half
+        self.records.append((WALL.now(), direction, len(data), hashlib.blake2b(data, digest_size=8).hexdigest(),
                              None if addr is None else f"{addr[0]}:{addr[1]}"))
 
     def wrap_receive(self, obj):
@@ -321,16 +348,20 @@ class DatagramLog:
         self.wrap_send(obj)
 
 
-def fetch_packet_trace(client, mode, since, out_dir, page=20000, tail_s=2.0):
-    """Fetch the server's datagram log from index `since` and write the matched trace."""
+def fetch_packet_trace(client, mode, since, out_dir, page=20000, tail_s=2.0, timeout=15.0):
+    """Fetch the server's datagram log from index `since` and write the matched trace.
+    Both logs are cut where the fetch starts, so the bulk transfer of the log itself
+    is not part of the trace."""
+    client_records = list(client.datagram_log.records)
+    end = client.control(mode, dict(operation="datagram_log", since=-1), timeout=timeout)["total"]
     server_records = []
-    while True:
-        reply = client.control(mode, dict(operation="datagram_log", since=since + len(server_records), limit=page),
-                               timeout=120)
-        server_records.extend(tuple(r) for r in reply["records"])
-        if len(reply["records"]) < page:
+    while since + len(server_records) < end:
+        reply = client.control(mode, dict(operation="datagram_log", since=since + len(server_records),
+                                          limit=min(page, end - since - len(server_records))), timeout=timeout)
+        if not reply["records"]:
             break
-    return write_packet_trace(list(client.datagram_log.records), server_records, out_dir, tail_s)
+        server_records.extend(tuple(r) for r in reply["records"])
+    return write_packet_trace(client_records, server_records, out_dir, tail_s)
 
 
 def write_packet_trace(client_records, server_records, out_dir, tail_s=2.0):
@@ -388,7 +419,7 @@ async def serve_rtc(host, port, registry, emulator=None):
     config.certificate, config.private_key = cert, key
     RtcServerProtocol.registry = registry
     server = await serve(host, port, configuration=config, create_protocol=RtcServerProtocol)
-    log = RtcServerProtocol.datagram_log = DatagramLog()
+    log = RtcServerProtocol.datagram_log = DatagramLog(cap=4_000_000)
     log.wrap_receive(server)            # arrivals: logged after the emulated link
     if emulator is not None:
         emulator.wrap(server)
@@ -426,6 +457,8 @@ class _ClientProtocol(QuicConnectionProtocol):
         self.stream_of_rid, self.rid_of_stream = {}, {}
         self.shared_stream = None
         self.control_waiters = {}
+        self.adopt_view = ("newest", 0)          # set by run_episode (another thread; tuple swap)
+        self.sent_base = {}
         self.terminated = threading.Event()
 
     def quic_event_received(self, event):
@@ -443,7 +476,10 @@ class _ClientProtocol(QuicConnectionProtocol):
                     if req is None or req.state != "live":
                         self.events.put(("late_after_cancel", rid, tick, None, now_ms))
                         continue
-                    _, cancels = self.book.reply(rid, now_ms, busy=kind == BUSY)
+                    view = self.adopt_view          # (adopt rule, executing origin) from run_episode
+                    base = (obj or {}).get("prefix_tick", self.sent_base.get(rid))
+                    usable = view[0] != "compatible" or base == view[1]
+                    _, cancels = self.book.reply(rid, now_ms, busy=kind == BUSY, usable=usable)
                     self.events.put(("busy" if kind == BUSY else "reply", rid, tick, obj, now_ms))
                     self.apply(cancels)
             if event.end_stream:
@@ -495,6 +531,7 @@ class _ClientProtocol(QuicConnectionProtocol):
         self.apply(self.book.sent(rid, tick, now_ms, stream_id=sid, upload_deadline_ms=self.probe_timeout_ms()))
         self.stream_of_rid[rid] = sid
         self.rid_of_stream.setdefault(sid, rid)
+        self.sent_base[rid] = payload.get("base_tick") if isinstance(payload, dict) else None
         self._quic.send_stream_data(sid, pack(REQUEST, rid, tick, payload), end_stream=end)
         self.transmit()
 
@@ -652,7 +689,7 @@ def _predict_steps(records, order, now_ms, window=8, q=0.5, initial_ms=60.0):
 
 
 def run_episode(client, method, spec, step, observation, state, initial_actions, max_steps, task,
-                action_ranges=None, telemetry=None, sleep=True):
+                action_ranges=None, telemetry=None, sleep=True, epoch=None):
     """Paced live episode (20 ms ticks). Returns (result dict, request records)."""
     mode = spec["mode"]
     horizon, action_dim = len(initial_actions), len(initial_actions[0])
@@ -663,6 +700,8 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
     adopt = spec.get("adopt", "newest")
     backup = None                        # (actions, observation tick, request id)
     client.reset_book(mode)
+    proto = client.protocols[mode]
+    proto.adopt_view = (adopt, 0)
     events = client.events[mode]
     while not events.empty():            # leftovers of the previous episode
         events.get_nowait()
@@ -702,7 +741,9 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
                 if obj.get("prefix_tick") is not None:      # the server chose the guidance prefix
                     r.update(base=obj["prefix_tick"], d=obj.get("predicted_steps", r["d"]))
                 age = tick - r["tick"]
-                if r["tick"] <= origin:
+                if r["outcome"] == "given_up":
+                    pass                                   # keep the give-up as its outcome
+                elif r["tick"] <= origin:
                     r["outcome"] = "older_than_executing"
                 elif age >= horizon:
                     r["outcome"] = "expired_on_arrival"
@@ -737,6 +778,7 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
             counts["backup_switches"] += 1
             counts["switches"] += 1
             backup = None
+        proto.adopt_view = (adopt, origin)     # lets the transport supersede only on usable replies
         # 2. give up on requests that can no longer be executed (the serial client waits
         # longer, like the simulator: it sends nothing new while its request is live)
         give_up_after = 4 * horizon if mode == "seq" else horizon
@@ -757,15 +799,17 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
         offset = tick - origin
         runway = max(0, horizon - offset)
         if len(outstanding) < limit and tick >= last_sent + s_min and client.connected(mode):
-            d = min(_predict_steps(records, order, now_ms), runway)
+            raw_d = _predict_steps(records, order, now_ms)
+            d = min(raw_d, runway)
             previous = list(chunk[offset:]) + [zero] * (horizon - runway) if runway else [zero] * horizon
             rid = client.next_rid()
             payload = dict(task=task, observation=observation, previous_actions=previous, predicted_steps=d,
                            overlap_steps=runway, observation_tick=tick, method="wireless_rtc",
-                           base_tick=origin, server_prefix=bool(spec.get("server_prefix")))
+                           base_tick=origin, server_prefix=bool(spec.get("server_prefix")),
+                           predicted_steps_raw=raw_d, epoch=epoch)
             records[rid] = dict(request_id=rid, tick=tick, sent_ms=now_ms, base=origin, d=d, reply_ms=None,
                                 outcome="pending", adopted_tick=None, inference_ms=None,
-                                server_recv_ns=None, server_reply_ns=None, wall_ns=time.time_ns(),
+                                server_recv_ns=None, server_reply_ns=None, wall_ns=WALL.now(),
                                 window=limit)
             order.append(rid)
             outstanding.add(rid)
@@ -794,6 +838,7 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
     executed = sum(age_hist[:-1])
     longest = streak = 0
     result = dict(method=method, success=bool(solved), steps=tick, stall_ticks=age_hist[horizon],
+                  connection_lost=not client.connected(mode),
                   age_hist=json.dumps(age_hist),
                   exec_age_mean_ticks=(sum(i * n for i, n in enumerate(age_hist[:-1])) / executed) if executed else None,
                   jump_p95=sorted(jumps)[int(0.95 * (len(jumps) - 1))] if jumps else None,
@@ -818,7 +863,7 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
     output.mkdir(parents=True, exist_ok=False)
     methods = config["methods"]
     manifest = dict(kind="live_rtc_quic", label=LABEL, config=config, server=server, port=port, notes=notes,
-                    status="running", started_wall_ns=time.time_ns())
+                    status="running", started_wall_ns=WALL.now())
     save = lambda: (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     save()
     modes = sorted({spec["mode"] for spec in methods.values()})
@@ -852,8 +897,10 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
                         key = jax.random.key(seed)
                         obs, state = sim.reset(key)
                         jax.block_until_ready(sim.step(key, state, jnp.zeros(sim.action_dim)))
+                        epoch = client.next_rid()       # unique per episode; the server drops other epochs
+                        client.reset_book(spec["mode"])  # cancel leftovers before the server resets
                         request = dict(operation="initialize", task=task,
-                                       observation=np.asarray(obs).tolist(), seed=seed)
+                                       observation=np.asarray(obs).tolist(), seed=seed, epoch=epoch)
                         for attempt in range(3):     # an outage can stall a control exchange
                             try:
                                 initial = client.control(spec["mode"], request, timeout=20.0)
@@ -873,12 +920,12 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
 
                         result, records = run_episode(client, method, spec, step, np.asarray(obs).tolist(), state,
                                                       initial["actions"], int(sim.params.max_timesteps), task,
-                                                      action_ranges=action_ranges)
+                                                      action_ranges=action_ranges, epoch=epoch)
                         for r in records:
                             rw.writerow(dict(r, task=task, episode=episode, method=method,
                                              latency_ms=None if r["reply_ms"] is None else r["reply_ms"] - r["sent_ms"]))
                         rf.flush()
-                        result.update(task=task, episode=episode, seed=seed, wall_ns=time.time_ns())
+                        result.update(task=task, episode=episode, seed=seed, wall_ns=WALL.now())
                         episodes_rows.append(result)
                         _write(output / "episodes.csv", episodes_rows)
                         print(f"{task} ep {episode} {method}: success={result['success']} stall={result['stall_ticks']} "
@@ -891,13 +938,15 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
                         error=f"{type(exc).__name__}: {exc}")
         raise
     finally:
-        if log_start is not None:
+        manifest["summary"] = summarize(episodes_rows)
+        save()                # before the trace fetch, which a second Ctrl+C may abort
+        if log_start is not None and client.connected(modes[0]):
             try:      # packet trace of the session's own traffic (isr.trace_link format)
                 manifest["packet_trace"] = fetch_packet_trace(client, modes[0], log_start, output / "packet_trace")
-            except Exception as exc:
+            except BaseException as exc:
                 manifest["packet_trace"] = dict(error=f"{type(exc).__name__}: {exc}")
         client.close()
-        manifest["ended_wall_ns"] = time.time_ns()
+        manifest["ended_wall_ns"] = WALL.now()
         manifest["summary"] = summarize(episodes_rows)
         save()
         print(json.dumps(manifest["summary"], indent=2), flush=True)
@@ -922,6 +971,15 @@ def summarize(rows):
     (same task and seed) success comparison of every method against the first one."""
     out = {}
     methods = list(dict.fromkeys(r["method"] for r in rows))
+    # Only seeds that every method completed on a live connection: an aborted or
+    # disconnected episode would otherwise count for one method only.
+    n_all = len(rows)
+    valid = [r for r in rows if not r.get("connection_lost")]
+    have = defaultdict(set)
+    for r in valid:
+        have[(r["task"], r["seed"])].add(r["method"])
+    rows = [r for r in valid if have[(r["task"], r["seed"])] >= set(methods)]
+    out["excluded_episodes"] = n_all - len(rows)
     for m in methods:
         items = [r for r in rows if r["method"] == m]
         ticks = sum(r["steps"] for r in items)

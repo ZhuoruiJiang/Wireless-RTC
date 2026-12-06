@@ -189,7 +189,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             # advancing to tick 0 are already inside base_counts and must not be subtracted again.
             late_warmup[0] += stats_started[0]
             return None, REPLY_BYTES
-        obs, previous, d, end, tick, request_id = payload
+        obs, previous, d, end, tick, request_id, raw_d = payload
         if server_prefix and server_last[0] is not None:
             s_chunk, s_tick = server_last[0]
             flight = flights[request_id]
@@ -197,7 +197,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
                 offset_s = tick - s_tick
                 end = horizon - offset_s
                 previous = s_chunk[offset_s:] + [zero] * offset_s
-                d = min(d, end)
+                d = min(raw_d, end)        # the server's own chunk sets the runway
                 flight.update(base=s_tick, d=d)
         chunk = policy(obs, previous, d, end, tick)
         server_last[0] = (chunk, tick)
@@ -206,6 +206,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
     warm_ticks = int(round(warmup_ms / control_ms))
     ep = SimEndpoints(link, mode, infer=infer, on_reply=on_reply, service_ms=service_ms, horizon=horizon,
                       start_ms=start_ms - warm_ticks * control_ms, control_ms=control_ms)
+    ep.keep_superseded_replies = server_prefix   # the next chunk continues the older reply
     predictor = Predictor(**(predictor_spec or {}))
     age_hist = [0] * (horizon + 1)      # index = observation age at execution; last = stall
     jumps = []
@@ -279,7 +280,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             episode_requests += 1
             flights[rid] = dict(sent=tick, base=origin, d=d)
             predictor.sent(rid)
-            ep.send(rid, tick, (observation, previous, d, runway, tick, rid), REQUEST_BYTES)
+            ep.send(rid, tick, (observation, previous, d, runway, tick, rid, raw_d), REQUEST_BYTES)
             last_sent = tick
         if tick < 0:
             tick += 1
@@ -440,6 +441,8 @@ class TimeBurstLossLink:
 
     def __init__(self, link, loss, mean_burst_ms, seed):
         import random
+        if not 0.0 < loss < 1.0 or mean_burst_ms <= 0:
+            raise ValueError("time-based bursts need 0 < random_loss < 1 and burst_ms > 0")
         self.link = link
         self.p_bg = min(1.0, self.SLOT_MS / mean_burst_ms)
         self.p_gb = loss * self.p_bg / (1.0 - loss)

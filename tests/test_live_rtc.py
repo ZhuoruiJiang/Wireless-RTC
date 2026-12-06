@@ -145,6 +145,27 @@ class LoopbackEpisodeTest(unittest.TestCase):
         self.assertLess(backups, sp["adopted"], sp)
         self.assertGreaterEqual(sp["adopted"], compat["adopted"], (sp, compat))
 
+    def test_server_drops_requests_from_another_episode(self):
+        # Requests of an earlier episode arriving late must not touch the fresh episode.
+        spec = dict(mode="fis", s_min=1, window="adaptive", adopt="compatible", server_prefix=True)
+        self.client.control("fis", dict(operation="select_task", task="fake"))
+        init = self.client.control("fis", dict(operation="initialize", task="fake", observation=[0.0], seed=1,
+                                               epoch=5))
+        stale, records = run_episode(self.client, "m", spec, toy_step, [0.0], 0, init["actions"], 30, "fake",
+                                     epoch=4)
+        self.assertEqual(stale["adopted"], 0, stale)
+        self.assertTrue(any(str(r["outcome"]) == "server_reset:stale_at_server" for r in records))
+        fresh, _ = run_episode(self.client, "m", spec, toy_step, [0.0], 0, init["actions"], 30, "fake", epoch=5)
+        self.assertGreater(fresh["adopted"], 5, fresh)
+
+    def test_summary_ignores_unpaired_and_disconnected_episodes(self):
+        rows = [dict(method="seq", task="t", seed=s, success=True, steps=10, stall_ticks=0) for s in range(3)]
+        rows += [dict(method="fis", task="t", seed=0, success=True, steps=10, stall_ticks=0),
+                 dict(method="fis", task="t", seed=1, success=False, steps=10, stall_ticks=5, connection_lost=True)]
+        out = summarize(rows)
+        self.assertEqual(out["seq"]["episodes"], 1)
+        self.assertEqual(out["excluded_episodes"], 3)
+
     def test_predictor_ignores_requests_the_method_withdrew(self):
         from wireless_rtc.isr.live_rtc import _predict_steps
         records = {i: dict(outcome="adopted", reply_ms=40.0 + i * 20, sent_ms=i * 20.0) for i in range(4)}
