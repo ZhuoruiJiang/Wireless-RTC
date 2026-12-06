@@ -1,0 +1,25 @@
+{
+  "schema_version": 2,
+  "label": "SIMULATED: fixing OR on good Wi-Fi - compatible adoption and server-held prefix for OR (one shared stream) vs SEQ and FIS_sp; not live Wi-Fi",
+  "base_dir": "..",
+  "conditions": {
+    "strong": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a"},
+    "delay30": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "extra_one_way_ms": 30},
+    "loss3": {"trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a", "random_loss": 0.03}
+  },
+  "tasks": ["grasp_easy", "chain_lander", "hard_lunar_lander", "mjc_half_cheetah"],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": "all",
+  "offset_stride_s": 30,
+  "warmup_s": 5,
+  "control_ms": 20,
+  "service_ms": 10,
+  "methods": {
+    "SEQ_s1": {"mode": "seq", "s_min": 1, "adopt": "newest"},
+    "OR_s1": {"mode": "or", "s_min": 1, "adopt": "newest"},
+    "OR_compat": {"mode": "or", "s_min": 1, "adopt": "compatible"},
+    "OR_sp": {"mode": "or", "s_min": 1, "adopt": "compatible", "server_prefix": true, "early_backup": true},
+    "FIS_sp": {"mode": "fis", "s_min": 1, "window": "adaptive", "adopt": "compatible", "server_prefix": true, "early_backup": true}
+  }
+}

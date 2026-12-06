@@ -1,0 +1,96 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE remote RTC over QUIC: tuned serial baseline vs freshness-first + adaptive window with server-held prefix",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "seed": 42,
+    "episodes_per_task": 3,
+    "methods": {
+      "seq_s1": {
+        "mode": "seq",
+        "s_min": 1
+      },
+      "fis_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      }
+    }
+  },
+  "server": "45.56.67.233",
+  "port": 4434,
+  "notes": "dorm desk, stationary",
+  "status": "completed",
+  "started_wall_ns": 1796517047276210000,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "grasp_easy",
+      "cartpole_thrust",
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker",
+      "catapult",
+      "mjc_half_cheetah",
+      "mjc_swimmer",
+      "h17_unicycle",
+      "chain_lander",
+      "trampoline",
+      "car_launch"
+    ],
+    "active_task": null
+  },
+  "reconnects": {},
+  "summary": {
+    "excluded_episodes": 0,
+    "seq_s1": {
+      "episodes": 9,
+      "success_pct": 55.55555555555556,
+      "stall_pct": 0.0,
+      "requests_per_s": 16.844143272023235,
+      "overrun_pct": 0.0968054211035818,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.1723584433115515
+    },
+    "fis_sp": {
+      "episodes": 9,
+      "success_pct": 100.0,
+      "stall_pct": 0.0,
+      "requests_per_s": 48.50828729281768,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.287348716458019,
+      "paired_vs_seq_s1": {
+        "only_this": 4,
+        "only_baseline": 0,
+        "mcnemar_p": 0.125
+      }
+    }
+  },
+  "packet_trace": {
+    "up": {
+      "datagrams": 7831,
+      "lost_pct": 0.06384880602732729
+    },
+    "down": {
+      "datagrams": 2548,
+      "lost_pct": 0.0
+    }
+  },
+  "ended_wall_ns": 1796517212525994900
+}

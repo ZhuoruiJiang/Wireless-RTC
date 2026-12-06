@@ -1,0 +1,97 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE remote RTC over QUIC: tuned serial baseline vs freshness-first + adaptive window with server-held prefix",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "seed": 42,
+    "episodes_per_task": 25,
+    "methods": {
+      "seq_s1": {
+        "mode": "seq",
+        "s_min": 1
+      },
+      "fis_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      }
+    }
+  },
+  "server": "127.0.0.1",
+  "port": 4435,
+  "notes": "EMULATED: hallway walking trace (phase A) replayed per datagram at the server; client and server on the Linode loopback; not live Wi-Fi",
+  "status": "completed",
+  "started_wall_ns": 1796519763071344577,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "grasp_easy",
+      "cartpole_thrust",
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker",
+      "catapult",
+      "mjc_half_cheetah",
+      "mjc_swimmer",
+      "h17_unicycle",
+      "chain_lander",
+      "trampoline",
+      "car_launch"
+    ],
+    "active_task": null
+  },
+  "reconnects": {},
+  "control_timeouts": 8,
+  "summary": {
+    "excluded_episodes": 0,
+    "seq_s1": {
+      "episodes": 75,
+      "success_pct": 12.0,
+      "stall_pct": 49.01245169600687,
+      "requests_per_s": 9.40317732932589,
+      "overrun_pct": 0.07513954486904251,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.1651202742055875
+    },
+    "fis_sp": {
+      "episodes": 75,
+      "success_pct": 6.666666666666667,
+      "stall_pct": 66.25881377021983,
+      "requests_per_s": 19.499170468685193,
+      "overrun_pct": 0.05184570717544587,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 0.8256248521460151,
+      "paired_vs_seq_s1": {
+        "only_this": 3,
+        "only_baseline": 7,
+        "mcnemar_p": 0.34375
+      }
+    }
+  },
+  "packet_trace": {
+    "up": {
+      "datagrams": 36091,
+      "lost_pct": 0.58463328807736
+    },
+    "down": {
+      "datagrams": 14145,
+      "lost_pct": 0.544361965358784
+    }
+  },
+  "ended_wall_ns": 1796520666670721623
+}

@@ -1,0 +1,109 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE remote RTC over QUIC: tuned serial baseline vs freshness-first + adaptive window with server-held prefix",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "seed": 42,
+    "episodes_per_task": 25,
+    "methods": {
+      "seq_s1": {
+        "mode": "seq",
+        "s_min": 1
+      },
+      "fis_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      }
+    }
+  },
+  "server": "45.56.67.233",
+  "port": 4434,
+  "notes": "dorm desk, stationary; netem burst20 on server (TCP 8766/UDP 4434, both directions)",
+  "status": "error",
+  "started_wall_ns": 1796519482418333200,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "grasp_easy",
+      "cartpole_thrust",
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker",
+      "catapult",
+      "mjc_half_cheetah",
+      "mjc_swimmer",
+      "h17_unicycle",
+      "chain_lander",
+      "trampoline",
+      "car_launch"
+    ],
+    "active_task": "mjc_walker",
+    "task": "mjc_walker",
+    "horizon": 8,
+    "action_dim": 6,
+    "observation_dim": 679,
+    "level": "worlds/l/mjc_walker.json",
+    "level_sha256": "ec439be32710102d66df2be05977f4a6881de9ce8884bb48af0c833cb3673043",
+    "checkpoint_sha256": "7c0f6afa298f7eb09a91e1355b9cd94823935ec0590fe94a3e3dbdac01dc98f6",
+    "parameters": 3072006,
+    "jax_version": "0.4.35",
+    "devices": [
+      "TFRT_CPU_0"
+    ]
+  },
+  "reconnects": {},
+  "control_timeouts": 5,
+  "error": "TimeoutError: initialize failed 5 times: is the server reachable?",
+  "summary": {
+    "excluded_episodes": 0,
+    "seq_s1": {
+      "episodes": 4,
+      "success_pct": 25.0,
+      "stall_pct": 18.702290076335878,
+      "requests_per_s": 13.740458015267174,
+      "overrun_pct": 0.3816793893129771,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.1727953067387307
+    },
+    "fis_sp": {
+      "episodes": 4,
+      "success_pct": 75.0,
+      "stall_pct": 0.0,
+      "requests_per_s": 47.39776951672862,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.1034932145871355,
+      "paired_vs_seq_s1": {
+        "only_this": 2,
+        "only_baseline": 0,
+        "mcnemar_p": 0.5
+      }
+    }
+  },
+  "packet_trace": {
+    "up": {
+      "datagrams": 2395,
+      "lost_pct": 100.0
+    },
+    "truncated": [
+      "fetch stopped: ConnectionError: Idle timeout"
+    ]
+  },
+  "ended_wall_ns": 1796519729337242900
+}
