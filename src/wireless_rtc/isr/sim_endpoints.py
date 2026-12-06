@@ -185,6 +185,10 @@ class SimEndpoints:
             result, size = self.infer(payload)
             self.counts["inferences"] += 1
             self.timing[rid].update(infer_start=self.sim.now, infer_end=self.sim.now + self.service_ms)
+            block = getattr(self, "server_block_frac", 0.0)   # share of inference holding the GIL
+            if block > 0:
+                self.sim.busy_from[1] = self.sim.now / 1000
+                self.sim.busy_until[1] = (self.sim.now + block * self.service_ms) / 1000
             self.sim.schedule(self.sim.now + self.service_ms, lambda: self._finish(stream_id, rid, tick, result, size))
 
     def _finish(self, stream_id, rid, tick, result, size):

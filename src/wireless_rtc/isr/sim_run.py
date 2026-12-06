@@ -74,7 +74,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
                 control_ms=20.0, service_ms=10.0, s_min=4, predictor_spec=None, action_ranges=None,
                 loss_timeout_ticks=None, warmup_ms=0.0, adopt="compatible", window=None,
                 server_prefix=False, hold=0, early_backup=False, request_bytes=REQUEST_BYTES,
-                cancel_rule="legacy", backpressure=False):
+                cancel_rule="legacy", backpressure=False, server_block_frac=0.0, client_busy_ms=0.0):
     """One episode. policy(observation, previous, d, end, tick) -> chunk; step(state, action) ->
     (observation, state, success, done). Returns a result dict.
 
@@ -210,6 +210,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
                       start_ms=start_ms - warm_ticks * control_ms, control_ms=control_ms)
     ep.keep_superseded_replies = server_prefix   # the next chunk continues the older reply
     ep.cancel_rule = cancel_rule                  # see SimEndpoints.send
+    ep.server_block_frac = server_block_frac      # host processing model (calibration)
     from wireless_rtc.isr.live_quic import _upload_unsent
     predictor = Predictor(**(predictor_spec or {}))
     age_hist = [0] * (horizon + 1)      # index = observation age at execution; last = stall
@@ -221,6 +222,8 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
         t = start_ms + tick * control_ms
         current["tick"] = tick
         ep.advance(t)                          # replies arriving by this tick boundary
+        if client_busy_ms > 0 and tick >= 0:   # control loop: physics step and encoding, [t, t + busy)
+            ep.sim.busy_from[0], ep.sim.busy_until[0] = t / 1000, (t + client_busy_ms) / 1000
         ep.tick(tick)                          # FIS: cancel expired requests
         backup = sim_state["backup"]
         if backup is not None and tick - backup[1] >= horizon:
@@ -739,7 +742,9 @@ def run(config, config_path, output):
                                              hold=spec.get("hold", 0), early_backup=spec.get("early_backup", False),
                                              request_bytes=int(config.get("request_bytes", REQUEST_BYTES)),
                                              cancel_rule=spec.get("cancel_rule", "legacy"),
-                                             backpressure=spec.get("backpressure", False))
+                                             backpressure=spec.get("backpressure", False),
+                                             server_block_frac=config.get("server_block_frac", 0.0),
+                                             client_busy_ms=config.get("client_busy_ms", 0.0))
                         replies = result.pop("replies")
                         append_replies(output / "replies.csv", (trace_name, method, task), episode, replies)
                         reply_stats.add((trace_name, method, task), replies)

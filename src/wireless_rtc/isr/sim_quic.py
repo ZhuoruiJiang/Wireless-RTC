@@ -53,6 +53,11 @@ class SimQuic:
         self.heap = []            # (time_s, order, seq, kind, payload)
         self.seq = count()
         self.last_arrival = [-INF, -INF]   # per sending side, for FIFO delivery
+        # Host processing model (calibration against live runs): an endpoint whose Python
+        # thread is busy (server: inference holding the GIL; client: the control loop's
+        # physics step and encoding) handles datagrams only when it is free again.
+        self.busy_from = [-INF, -INF]      # seconds, per endpoint: busy in [from, until)
+        self.busy_until = [-INF, -INF]
         self.t = start_ms / 1000  # master clock, seconds
         # Handshake over a clean link just before the episode (the connection is
         # established before the task starts), then switch to the trace.
@@ -123,6 +128,9 @@ class SimQuic:
             self.t = max(self.t, t)
             if kind == "datagram":
                 side, data = payload
+                if self.busy_from[side] <= self.t < self.busy_until[side]:   # busy: handle it when free
+                    heapq.heappush(self.heap, (self.busy_until[side], 1, next(self.seq), "datagram", payload))
+                    return
                 self.conns[side].receive_datagram(data, ADDRESSES[1 - side], now=self.t)
                 self._drain(side)
             else:
