@@ -56,6 +56,9 @@ class SimQuic:
         # Host processing model (calibration against live runs): an endpoint whose Python
         # thread is busy (server: inference holding the GIL; client: the control loop's
         # physics step and encoding) handles datagrams only when it is free again.
+        # Optional bottleneck per direction (drop-tail): packet traces carry no bandwidth.
+        self.rate_kbps, self.max_queue_ms = None, 200.0
+        self.free_at = [-INF, -INF]
         self.busy_from = [-INF, -INF]      # seconds, per endpoint: busy in [from, until)
         self.busy_until = [-INF, -INF]
         self.t = start_ms / 1000  # master clock, seconds
@@ -98,10 +101,19 @@ class SimQuic:
         for data, _ in conn.datagrams_to_send(now=self.t):
             self.stats["datagrams"][side] += 1
             self.stats["bytes"][side] += len(data)
+            queue_s = 0.0
+            if self.rate_kbps:                    # bottleneck: drop-tail FIFO at rate_kbps
+                start = max(self.t, self.free_at[side])
+                if (start - self.t) * 1000 > self.max_queue_ms:
+                    self.stats["dropped"][side] += 1
+                    continue
+                self.free_at[side] = start + len(data) * 8 / (self.rate_kbps * 1000)
+                queue_s = self.free_at[side] - self.t
             delay_ms = self.link.fate(direction, self.t * 1000)
             if delay_ms is None:
                 self.stats["dropped"][side] += 1
                 continue
+            delay_ms += queue_s * 1000
             # The real link is FIFO per direction (recorded probes: <0.01 % reordered):
             # a datagram never overtakes one sent earlier in the same direction.
             arrive = max(self.t + delay_ms / 1000, self.last_arrival[side])

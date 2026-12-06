@@ -1,0 +1,98 @@
+{
+  "schema_version": 2,
+  "base_dir": "..",
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander",
+    "mjc_walker"
+  ],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "warmup_s": 5,
+  "offset_stride_s": 15,
+  "label": "SIMULATED K-pi0 (125 ms ticks = 1 s chunks, 90 ms inference, 60 KB uploads), no random loss; not live Wi-Fi",
+  "episodes": 40,
+  "control_ms": 125,
+  "service_ms": 90,
+  "request_bytes": 60000,
+  "methods": {
+    "SEQ": {
+      "mode": "seq",
+      "s_min": 1,
+      "adopt": "newest",
+      "live_method": "seq_s1"
+    },
+    "OR_sp": {
+      "mode": "or",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "live_method": "fis_sp"
+    },
+    "FIS_compat": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "cancel_rule": "none",
+      "backpressure": true,
+      "live_method": "fis_sp",
+      "adopt": "compatible",
+      "early_backup": true
+    },
+    "FIS_sp": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "cancel_rule": "none",
+      "backpressure": true,
+      "live_method": "fis_sp",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true
+    },
+    "FIS_sp_W1": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": 1,
+      "cancel_rule": "none",
+      "backpressure": true,
+      "live_method": "fis_sp",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true
+    },
+    "FIS_sp_W8": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": 8,
+      "cancel_rule": "none",
+      "backpressure": true,
+      "live_method": "fis_sp",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true
+    }
+  },
+  "conditions": {
+    "strong": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+      "extra_one_way_ms": 1.5
+    },
+    "delay30": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+      "extra_one_way_ms": 31.5
+    },
+    "rate5": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+      "extra_one_way_ms": 1.5,
+      "rate_kbps": 5000
+    },
+    "rate2": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+      "extra_one_way_ms": 1.5,
+      "rate_kbps": 2000
+    }
+  }
+}
