@@ -26,7 +26,7 @@ Configs: `configs/live_rtc_ablation.json` (live), `configs/isr_ablation.json` (s
 | Live | Dorm stable | | | | | | |
 | Live | Dorm + delay30 | | | | | | |
 | Live | Dorm + loss3 | | | | | | |
-| Live | Hallway (walking) | | | | | | |
+| Live | Weak spot (stationary) | 58.9 | 68.9 | 63.3 | 73.3 | 47.8 | **74.4** |
 | Simulated | Dorm stable | | | | | | |
 | Simulated | Dorm + delay30 | | | | | | |
 | Simulated | Dorm + loss3 | | | | | | |
@@ -39,7 +39,7 @@ Configs: `configs/live_rtc_ablation.json` (live), `configs/isr_ablation.json` (s
 | Live | Dorm stable | | | | | | |
 | Live | Dorm + delay30 | | | | | | |
 | Live | Dorm + loss3 | | | | | | |
-| Live | Hallway (walking) | | | | | | |
+| Live | Weak spot (stationary) | +10.0 (0.11) | −5.6 (0.49) | **−15.6 (0.009)** | +10.0 (0.14) | **+26.7 (<0.001)** | +5.6 (0.47) |
 | Simulated | Dorm stable | | | | | | |
 | Simulated | Dorm + delay30 | | | | | | |
 | Simulated | Dorm + loss3 | | | | | | |
@@ -52,7 +52,7 @@ Configs: `configs/live_rtc_ablation.json` (live), `configs/isr_ablation.json` (s
 | Dorm stable | | | | | | |
 | Dorm + delay30 | | | | | | |
 | Dorm + loss3 | | | | | | |
-| Hallway (walking) | | | | | | |
+| Weak spot (stationary) | 5.9 / 4.0 / 0 | 7.7 / 4.0 / 0 | 10.9 / 3.2 / 84 | 12.0 / 3.3 / 0 | 12.2 / 3.3 / 83 | 11.7 / 3.2 / 0 |
 
 ## Superseded run (older code, do not pair with the tables above)
 
@@ -75,3 +75,4 @@ hard_lunar_lander episodes 0–24, mjc_walker 0–13; stopped by a control timeo
 
 | Row | Folders |
 |---|---|
+| Live, weak spot (stationary) | `runs/final/live-rtc/weak/test/ablation-weak-20261206-040609-426214Z` (commit f811ef5; RSSI p10/p50/p90 -79/-78/-75 dBm, 1 AP switch; roaming aggressiveness Lowest; `ablation-weak-20261206-034135-160557Z` is an aborted start with no episodes) |
