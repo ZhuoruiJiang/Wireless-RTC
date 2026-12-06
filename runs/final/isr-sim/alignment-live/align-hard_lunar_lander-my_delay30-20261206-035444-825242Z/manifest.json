@@ -1,0 +1,96 @@
+{
+  "kind": "isr_trace_simulation",
+  "label": "SIMULATED trace-driven QUIC replay (logical time, local policy); not a live Wi-Fi rollout",
+  "config": {
+    "schema_version": 2,
+    "label": "SIMULATED alignment: each live session replayed on its own packet trace, same seeds, episode start times and code rules; not live Wi-Fi",
+    "base_dir": "..",
+    "tasks": [
+      "hard_lunar_lander"
+    ],
+    "checkpoint_dir": "checkpoints/24/policies",
+    "seed": 42,
+    "episodes": "all",
+    "warmup_s": 5,
+    "control_ms": 20,
+    "service_ms": 12,
+    "conditions": {
+      "my_delay30": {
+        "trace": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-netem-delay30-20261206-022655-268073Z/packet_trace",
+        "live_run": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-netem-delay30-20261206-022655-268073Z",
+        "methods": [
+          "SEQ_s1",
+          "FIS_sp_legacy"
+        ]
+      }
+    },
+    "methods": {
+      "SEQ_s1": {
+        "mode": "seq",
+        "s_min": 1,
+        "adopt": "newest",
+        "live_method": "seq_s1"
+      },
+      "FIS_sp_legacy": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true,
+        "live_method": "fis_sp",
+        "cancel_rule": "legacy"
+      },
+      "FIS_sp_bp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true,
+        "live_method": "fis_sp",
+        "cancel_rule": "none",
+        "backpressure": true
+      }
+    }
+  },
+  "status": "completed",
+  "traces": {
+    "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-netem-delay30-20261206-022655-268073Z/packet_trace": {
+      "stats": {
+        "up": {
+          "probes": 56728,
+          "loss_pct": 0.008813989564236357,
+          "p50_ms": 42.0421217371202,
+          "p99_ms": 49.08721138742585,
+          "max_ms": 84.63498127649362
+        },
+        "down": {
+          "probes": 21911,
+          "loss_pct": 0.0,
+          "p50_ms": 41.71037554089379,
+          "p99_ms": 49.47472761884381,
+          "max_ms": 94.62071216935566
+        },
+        "base_rtt_ms": {
+          "min": 81.724537,
+          "p50": 82.101619,
+          "max": 86.49718
+        },
+        "clock_drift_ppm": -12.305396756302521,
+        "duration_s": 494.7597386
+      },
+      "sha256_up": "7fc9a9d1d2216d040bad24f4e259666b53734d8bb13342139b5265b6f1d5eb28",
+      "sha256_down": "0c9fa330ac28fac288db353a8f412a5e9ed1ae6be35bc0dafa4df4f9f9206a15"
+    }
+  },
+  "severe_late_reply": "reply latency more than 40 ms above the trace's median minimum RTT + inference",
+  "tasks": {
+    "hard_lunar_lander": {
+      "checkpoint_sha256": "bbeef45ba75fc5b411b563ee3a592abcf2290109f30c85e43071ebcc6c58063f",
+      "horizon": 8,
+      "max_steps": 256
+    }
+  },
+  "elapsed_s": 141.67239999771118
+}

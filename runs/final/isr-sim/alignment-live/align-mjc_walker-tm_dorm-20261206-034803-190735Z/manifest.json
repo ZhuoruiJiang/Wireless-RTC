@@ -1,0 +1,96 @@
+{
+  "kind": "isr_trace_simulation",
+  "label": "SIMULATED trace-driven QUIC replay (logical time, local policy); not a live Wi-Fi rollout",
+  "config": {
+    "schema_version": 2,
+    "label": "SIMULATED alignment: each live session replayed on its own packet trace, same seeds, episode start times and code rules; not live Wi-Fi",
+    "base_dir": "..",
+    "tasks": [
+      "mjc_walker"
+    ],
+    "checkpoint_dir": "checkpoints/24/policies",
+    "seed": 42,
+    "episodes": "all",
+    "warmup_s": 5,
+    "control_ms": 20,
+    "service_ms": 12,
+    "conditions": {
+      "tm_dorm": {
+        "trace": "runs/final/live-rtc/strong/test/fis-dorm-20261206-004755-000330Z/packet_trace",
+        "live_run": "runs/final/live-rtc/strong/test/fis-dorm-20261206-004755-000330Z",
+        "methods": [
+          "SEQ_s1",
+          "FIS_sp_legacy"
+        ]
+      }
+    },
+    "methods": {
+      "SEQ_s1": {
+        "mode": "seq",
+        "s_min": 1,
+        "adopt": "newest",
+        "live_method": "seq_s1"
+      },
+      "FIS_sp_legacy": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true,
+        "live_method": "fis_sp",
+        "cancel_rule": "legacy"
+      },
+      "FIS_sp_bp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true,
+        "live_method": "fis_sp",
+        "cancel_rule": "none",
+        "backpressure": true
+      }
+    }
+  },
+  "status": "completed",
+  "traces": {
+    "runs/final/live-rtc/strong/test/fis-dorm-20261206-004755-000330Z/packet_trace": {
+      "stats": {
+        "up": {
+          "probes": 68249,
+          "loss_pct": 0.005860891734677431,
+          "p50_ms": 14.601909678291973,
+          "p99_ms": 17.977346356912545,
+          "max_ms": 94.86036844963658
+        },
+        "down": {
+          "probes": 23127,
+          "loss_pct": 0.0,
+          "p50_ms": 13.68812405285119,
+          "p99_ms": 17.387426809047277,
+          "max_ms": 94.88577228786139
+        },
+        "base_rtt_ms": {
+          "min": 22.934943,
+          "p50": 23.483359,
+          "max": 25.923047
+        },
+        "clock_drift_ppm": -23.716647998541447,
+        "duration_s": 412.556155104
+      },
+      "sha256_up": "4b130018025bf5aa8cb3328fb3241ce6601c8a2a6eec31c540e3e1c16c862431",
+      "sha256_down": "5429cd231b0466ec807f39eff5b44694b0876fe17f2d5910831e0d2c05114df8"
+    }
+  },
+  "severe_late_reply": "reply latency more than 40 ms above the trace's median minimum RTT + inference",
+  "tasks": {
+    "mjc_walker": {
+      "checkpoint_sha256": "7c0f6afa298f7eb09a91e1355b9cd94823935ec0590fe94a3e3dbdac01dc98f6",
+      "horizon": 8,
+      "max_steps": 256
+    }
+  },
+  "elapsed_s": 401.77875447273254
+}

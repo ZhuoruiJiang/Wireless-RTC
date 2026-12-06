@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "label": "SIMULATED calibration: server_block_frac 0.0, client_busy_ms 6, service 14 ms",
+  "base_dir": "../..",
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander",
+    "mjc_walker"
+  ],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": "all",
+  "warmup_s": 5,
+  "control_ms": 20,
+  "service_ms": 14,
+  "conditions": {
+    "my_dorm": {
+      "trace": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z/packet_trace",
+      "live_run": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z",
+      "methods": [
+        "SEQ_s1",
+        "FIS_sp_legacy"
+      ]
+    },
+    "L0_loss3": {
+      "trace": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-L0-loss3-20261206-032505-672845Z/packet_trace",
+      "live_run": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-L0-loss3-20261206-032505-672845Z",
+      "methods": [
+        "SEQ_s1",
+        "FIS_sp_bp"
+      ]
+    }
+  },
+  "methods": {
+    "SEQ_s1": {
+      "mode": "seq",
+      "s_min": 1,
+      "adopt": "newest",
+      "live_method": "seq_s1"
+    },
+    "FIS_sp_legacy": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "live_method": "fis_sp",
+      "cancel_rule": "legacy"
+    },
+    "FIS_sp_bp": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "live_method": "fis_sp",
+      "cancel_rule": "none",
+      "backpressure": true
+    }
+  },
+  "server_block_frac": 0.0,
+  "client_busy_ms": 6
+}

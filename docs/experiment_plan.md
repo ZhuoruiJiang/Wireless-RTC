@@ -1,5 +1,13 @@
 # Final experiment plan (parallel)
 
+**Update 2026-12-06 (late):** the simulator matches live runs without random loss but is too
+optimistic under loss (`docs/sim_alignment.md`). Simulated ablations are therefore run only
+without loss (`configs/isr_ablation_kstress.json`: RTC, SEQ, OR, OR_sp, FIS, FIS_compat,
+FIS_sp on the strong trace, +15/+30/+45 ms and the live dorm trace); results under loss come
+from live runs (L0, L4). K-pi0 (simulated and live, L5) and the separate loss1 run (L3, covered
+by L4) are dropped; the pi0 mapping in section 1 stays as discussion. Simulations run on a
+separate cloud instance so they do not disturb live runs on the laptop.
+
 Status: 2026-12-06. Two tracks run at the same time:
 
 - **Track S (simulator, this session):** make the packet-trace simulator match the live
