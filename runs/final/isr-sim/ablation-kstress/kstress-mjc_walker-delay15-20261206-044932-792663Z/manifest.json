@@ -1,0 +1,127 @@
+{
+  "kind": "isr_trace_simulation",
+  "label": "SIMULATED trace-driven QUIC replay (logical time, local policy); not a live Wi-Fi rollout",
+  "config": {
+    "schema_version": 2,
+    "base_dir": "..",
+    "tasks": [
+      "mjc_walker"
+    ],
+    "checkpoint_dir": "checkpoints/24/policies",
+    "seed": 42,
+    "warmup_s": 5,
+    "offset_stride_s": 15,
+    "label": "SIMULATED K-stress ablation, no loss (aligned simulator: service 14 ms, +1.5 ms host processing each way); not live Wi-Fi",
+    "episodes": 60,
+    "control_ms": 20,
+    "service_ms": 14,
+    "methods": {
+      "RTC": {
+        "mode": "seq",
+        "s_min": 1,
+        "adopt": "newest",
+        "predictor": {
+          "fixed_steps": 1
+        },
+        "live_method": "seq_s1"
+      },
+      "SEQ": {
+        "mode": "seq",
+        "s_min": 1,
+        "adopt": "newest",
+        "live_method": "seq_s1"
+      },
+      "OR": {
+        "mode": "or",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "newest",
+        "live_method": "fis_sp"
+      },
+      "OR_sp": {
+        "mode": "or",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true,
+        "live_method": "fis_sp"
+      },
+      "FIS": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "cancel_rule": "none",
+        "backpressure": true,
+        "live_method": "fis_sp",
+        "adopt": "newest"
+      },
+      "FIS_compat": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "cancel_rule": "none",
+        "backpressure": true,
+        "live_method": "fis_sp",
+        "adopt": "compatible",
+        "early_backup": true
+      },
+      "FIS_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "cancel_rule": "none",
+        "backpressure": true,
+        "live_method": "fis_sp",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      }
+    },
+    "conditions": {
+      "delay15": {
+        "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+        "extra_one_way_ms": 16.5
+      }
+    }
+  },
+  "status": "completed",
+  "traces": {
+    "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a": {
+      "stats": {
+        "up": {
+          "probes": 180000,
+          "loss_pct": 0.0,
+          "p50_ms": 13.157942775113582,
+          "p99_ms": 16.847275449262856,
+          "max_ms": 33.08561909939021
+        },
+        "down": {
+          "probes": 179999,
+          "loss_pct": 0.0,
+          "p50_ms": 14.465056618356764,
+          "p99_ms": 18.816616725329997,
+          "max_ms": 33.54290822516996
+        },
+        "base_rtt_ms": {
+          "min": 24.390872,
+          "p50": 25.012578,
+          "max": 25.484874
+        },
+        "clock_drift_ppm": -22.05699665802363,
+        "duration_s": 899.9949872
+      },
+      "sha256_up": "ca49f10bdee0a0be031caa084b5ccc2077ab5817aa3f21afa48ed4652baa0bd3",
+      "sha256_down": "ad6e14a6d6998222292e4546f355e8de6ffdd43056779e348f6af5939b873622"
+    }
+  },
+  "severe_late_reply": "reply latency more than 40 ms above the trace's median minimum RTT + inference",
+  "tasks": {
+    "mjc_walker": {
+      "checkpoint_sha256": "7c0f6afa298f7eb09a91e1355b9cd94823935ec0590fe94a3e3dbdac01dc98f6",
+      "horizon": 8,
+      "max_steps": 256
+    }
+  },
+  "elapsed_s": 3309.9418301582336
+}
