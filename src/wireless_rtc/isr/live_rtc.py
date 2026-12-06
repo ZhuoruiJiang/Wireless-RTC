@@ -141,6 +141,20 @@ class RtcServerProtocol(QuicConnectionProtocol):
 
     def _control(self, stream_id, rid, obj):
         loop = asyncio.get_running_loop()
+        fresh = True
+        if obj.get("operation") == "initialize":
+            # Reset at once, not when initialize has run on the shared executor: a late
+            # request of the previous episode arriving in between must already be dropped.
+            # Epochs increase; an initialize not newer than the current one is a delayed
+            # duplicate of a retried attempt and must not reset an episode in progress.
+            epoch, current = obj.get("epoch"), getattr(self, "epoch", None)
+            fresh = epoch is None or current is None or epoch > current
+            if fresh:
+                self.epoch = epoch
+                for other in list(self.book.sending):
+                    self._reset(self.stream_of.get(other, -1), SUPERSEDED)
+                self.book = ServerBook(BOOK_MODE[self.mode])
+                self.last_chunk = None
 
         def work():
             op = obj.get("operation")
@@ -151,26 +165,20 @@ class RtcServerProtocol(QuicConnectionProtocol):
             if op == "initialize":
                 result = self.registry.initialize(obj)
                 backend = getattr(self.registry, "active_backend", lambda: None)()
-                if backend is not None:   # same sampling key for the same observation tick in every method
+                if backend is not None and fresh:   # same sampling key for the same observation tick in every method
                     jax = backend.jax
                     self.keys[obj["task"]] = jax.random.fold_in(jax.random.key(obj["seed"]), 2)
                 return result
             if op == "datagram_log":     # since < 0: only the current length
                 log, since = self.datagram_log, obj.get("since", -1)
                 if since < 0:
-                    return dict(total=log.total, records=[])
-                return dict(total=log.total, records=log.since(since, obj.get("limit", 20000)))
+                    return dict(total=log.total, base=log.base, records=[])
+                return dict(total=log.total, base=log.base, records=log.since(since, obj.get("limit", 2000)))
             raise ValueError(f"Unknown control operation {op}")
 
         def done(fut):
             try:
                 reply = dict(status="ok", **fut.result())
-                if obj.get("operation") == "initialize":   # ticks restart at 0 every episode
-                    self.epoch = obj.get("epoch")
-                    for other in list(self.book.sending):
-                        self._reset(self.stream_of.get(other, -1), SUPERSEDED)
-                    self.book = ServerBook(BOOK_MODE[self.mode])
-                    self.last_chunk = None
             except Exception as exc:
                 reply = dict(status="error", error=f"{type(exc).__name__}: {exc}")
             self._send(stream_id, pack(CONTROL_REPLY, rid, 0, reply), end=True)
@@ -185,7 +193,8 @@ class RtcServerProtocol(QuicConnectionProtocol):
             # it must not reach the fresh book, where it would make new ticks look stale.
             self._reset(stream_id, STALE_AT_SERVER)
             return
-        decision = self.book.arrived(tick)
+        book, epoch = self.book, getattr(self, "epoch", None)
+        decision = book.arrived(tick)
         if decision == "stale":
             self._reset(stream_id, STALE_AT_SERVER)
             return
@@ -220,17 +229,19 @@ class RtcServerProtocol(QuicConnectionProtocol):
             return result, (time.perf_counter() - start) * 1000
 
         def done(fut):
-            for other in list(self.book.sending):
+            # `book`: the episode's book at arrival (a new episode may have started since)
+            current_episode = epoch == getattr(self, "epoch", None)
+            for other in list(book.sending):
                 if _sender_finished(self._quic, self.stream_of.get(other, -1)):
-                    self.book.reply_delivered(other)
-            superseded = self.book.finished(rid, tick)
+                    book.reply_delivered(other)
+            superseded = book.finished(rid, tick)
             if not obj.get("server_prefix"):
                 # With a server-held prefix the newer chunk continues the older reply:
                 # resetting that reply would leave the robot without the chunk it needs.
                 for other in superseded:
                     self._reset(self.stream_of[other], SUPERSEDED)
-            if stream_id in self.dead:
-                self.book.reply_delivered(rid)
+            if stream_id in self.dead or not current_episode:
+                book.reply_delivered(rid)
                 return
             try:
                 result, infer_ms = fut.result()
@@ -348,20 +359,51 @@ class DatagramLog:
         self.wrap_send(obj)
 
 
-def fetch_packet_trace(client, mode, since, out_dir, page=20000, tail_s=2.0, timeout=15.0):
+def fetch_packet_trace(client, mode, since, out_dir, page=2000, tail_s=2.0, timeout=60.0, retries=3):
     """Fetch the server's datagram log from index `since` and write the matched trace.
     Both logs are cut where the fetch starts, so the bulk transfer of the log itself
-    is not part of the trace."""
+    is not part of the trace. Small pages with retries for weak links; if the fetch
+    fails or the server log was trimmed, the trace is written from what was fetched
+    and marked truncated."""
     client_records = list(client.datagram_log.records)
-    end = client.control(mode, dict(operation="datagram_log", since=-1), timeout=timeout)["total"]
-    server_records = []
-    while since + len(server_records) < end:
-        reply = client.control(mode, dict(operation="datagram_log", since=since + len(server_records),
-                                          limit=min(page, end - since - len(server_records))), timeout=timeout)
-        if not reply["records"]:
-            break
-        server_records.extend(tuple(r) for r in reply["records"])
-    return write_packet_trace(client_records, server_records, out_dir, tail_s)
+    problems = []
+
+    def call(obj):
+        for attempt in range(retries):
+            try:
+                return client.control(mode, obj, timeout=timeout)
+            except TimeoutError:
+                if attempt == retries - 1:
+                    raise
+
+    server_records, index = [], since
+    try:
+        head = call(dict(operation="datagram_log", since=-1))
+        end = head["total"]
+        if index < head.get("base", 0):
+            problems.append(f"server log trimmed: records {index}..{head['base']} lost")
+            index = head["base"]
+        while index < end:
+            reply = call(dict(operation="datagram_log", since=index, limit=min(page, end - index)))
+            if index < reply.get("base", 0):
+                problems.append(f"server log trimmed during fetch at {index}")
+                index = reply["base"]
+                continue
+            if not reply["records"]:
+                break
+            server_records.extend(tuple(r) for r in reply["records"])
+            index += len(reply["records"])
+    except BaseException as exc:
+        problems.append(f"fetch stopped: {type(exc).__name__}: {exc}")
+    if problems and server_records:
+        # client datagrams after the last fetched server record would look lost
+        # (clock offsets are covered by the tail trim)
+        last = max(r[0] for r in server_records)
+        client_records = [r for r in client_records if r[0] <= last]
+    stats = write_packet_trace(client_records, server_records, out_dir, tail_s)
+    if problems:
+        stats["truncated"] = problems
+    return stats
 
 
 def write_packet_trace(client_records, server_records, out_dir, tail_s=2.0):
@@ -419,7 +461,7 @@ async def serve_rtc(host, port, registry, emulator=None):
     config.certificate, config.private_key = cert, key
     RtcServerProtocol.registry = registry
     server = await serve(host, port, configuration=config, create_protocol=RtcServerProtocol)
-    log = RtcServerProtocol.datagram_log = DatagramLog(cap=4_000_000)
+    log = RtcServerProtocol.datagram_log = DatagramLog(cap=2_000_000)
     log.wrap_receive(server)            # arrivals: logged after the emulated link
     if emulator is not None:
         emulator.wrap(server)
@@ -459,6 +501,7 @@ class _ClientProtocol(QuicConnectionProtocol):
         self.control_waiters = {}
         self.adopt_view = ("newest", 0)          # set by run_episode (another thread; tuple swap)
         self.sent_base = {}
+        self.newest_received = None
         self.terminated = threading.Event()
 
     def quic_event_received(self, event):
@@ -477,8 +520,15 @@ class _ClientProtocol(QuicConnectionProtocol):
                         self.events.put(("late_after_cancel", rid, tick, None, now_ms))
                         continue
                     view = self.adopt_view          # (adopt rule, executing origin) from run_episode
+                    has_actions = kind == REPLY and isinstance(obj, dict) and "actions" in obj
                     base = (obj or {}).get("prefix_tick", self.sent_base.get(rid))
-                    usable = view[0] != "compatible" or base == view[1]
+                    # The control loop reads events once per tick, so the origin may lag:
+                    # a reply chained on the newest reply already received is usable too.
+                    usable = has_actions and (view[0] != "compatible" or base == view[1]
+                                              or (base is not None and base == self.newest_received))
+                    if has_actions:
+                        self.newest_received = tick if self.newest_received is None else max(self.newest_received,
+                                                                                              tick)
                     _, cancels = self.book.reply(rid, now_ms, busy=kind == BUSY, usable=usable)
                     self.events.put(("busy" if kind == BUSY else "reply", rid, tick, obj, now_ms))
                     self.apply(cancels)
@@ -629,6 +679,8 @@ class QuicRtcClient:
             proto.apply([Cancel(r.request_id, EXPIRED, reset_upload=not r.upload_acked, stop_reply=True)
                          for r in live if proto.mode == "fis"])
             proto.book = ClientBook(BOOK_MODE[mode], horizon=self.horizon)
+            proto.sent_base.clear()
+            proto.newest_received = None
             self.books[mode] = proto.book
             if proto.mode == "seq":
                 proto.shared_stream = None
@@ -897,11 +949,12 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
                         key = jax.random.key(seed)
                         obs, state = sim.reset(key)
                         jax.block_until_ready(sim.step(key, state, jnp.zeros(sim.action_dim)))
-                        epoch = client.next_rid()       # unique per episode; the server drops other epochs
                         client.reset_book(spec["mode"])  # cancel leftovers before the server resets
-                        request = dict(operation="initialize", task=task,
-                                       observation=np.asarray(obs).tolist(), seed=seed, epoch=epoch)
                         for attempt in range(3):     # an outage can stall a control exchange
+                            # a new, larger epoch per attempt: a delayed earlier attempt is ignored
+                            epoch = client.next_rid()
+                            request = dict(operation="initialize", task=task,
+                                           observation=np.asarray(obs).tolist(), seed=seed, epoch=epoch)
                             try:
                                 initial = client.control(spec["mode"], request, timeout=20.0)
                                 break

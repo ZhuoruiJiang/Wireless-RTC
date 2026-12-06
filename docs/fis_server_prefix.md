@@ -72,11 +72,21 @@ Configuration `configs/isr_field_methods.json`; runs under
 | Good Wi-Fi trace (60) | catcher_v3 | 39 | 30 | 38 | **42** | 0.69 |
 | | hard_lunar_lander | 54 | 58 | 54 | **59** | 0.12 |
 | | mjc_walker | 34 | 25 | 36 | **52** | 0.002 |
-| Walking trace, outages capped at 200 ms (41) | catcher_v3 | 7 | 5 | 5 | **9** | 0.62 |
-| | hard_lunar_lander | 11 | 15 | 13 | 14 | 0.25 |
-| | mjc_walker | 3 | 2 | 2 | **4** | 1.0 |
-| Good trace + time-based outages (3 % of time, mean 100 ms) (60) | all | pending | | | | |
+| Good trace + time-based outages (3 % of time, mean 100 ms) (60) | catcher_v3 | 26 | 22 | 29 | **31** | |
+| | hard_lunar_lander | 41 | 49 | 47 | **49** | |
+| | mjc_walker | 12 | 14 | 20 | **24** | |
+| Walking trace, outages capped at 200 ms (41) | catcher_v3 | 7 | 5 | 5 | **11** | |
+| | hard_lunar_lander | 11 | 15 | 13 | 14 | |
+| | mjc_walker | 3 | 2 | 2 | 2 | |
 
+Pooled over the three tasks (paired McNemar, FIS_sp vs SEQ_s1): good trace 153 vs 127 of 180
+(p = 0.002); time-based outages 104 vs 79 of 180 (p = 0.0006), stall time 4-6 % vs 8-12 %;
+capped walking 27 vs 21 of 123 (p = 0.21). FIS_sp numbers are from the code after review
+fixes (d0ef059 and later); the fixes left the good-trace results unchanged.
+
+- Desk test of the live code (loopback, real policies, emulated good trace + time-based
+  outages, 4 seeds per task): fis_sp 10/12 vs seq_s1 5/12, stall 1.5 % vs 10 %, inference
+  p50 10.8 ms. Emulated, not live Wi-Fi.
 - mjc_walker on the good trace, replicated with new seeds and trace offsets: FIS_sp 54/63
   vs SEQ_s1 38/63 (22 vs 6 discordant, p = 0.004).
 - Stall time on the capped walking trace: SEQ_s1 38-46 %, FIS_sp 30-40 %. The trace still
@@ -130,7 +140,11 @@ Branch `fis-adaptive`, `aioquic==1.9.2` in the virtual environment, checkpoints 
 $env:PYTHONPATH="src"; ..\Wireless-RTC\.venv\Scripts\python.exe -m wireless_rtc.isr.live_rtc run --server 45.56.67.233 --port 4434 --episodes-per-task 3 --setting strong --split development --tag shakedown --notes "dorm desk, stationary"
 ```
 
-2. Each weak location (about 20 minutes: 25 episodes per task, both methods, packet trace
+2. Dorm, strong Wi-Fi, for results (about 35 minutes): as above with `--episodes-per-task 50
+   --split test --tag dorm-strong`. 50 pairs per task are needed for a per-task test; the
+   simulated effect on good Wi-Fi is large only for mjc_walker.
+
+3. Each weak location (about 20 minutes: 25 episodes per task, both methods, packet trace
    recorded from the session's own traffic):
 
 ```powershell

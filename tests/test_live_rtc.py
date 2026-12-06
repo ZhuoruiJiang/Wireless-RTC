@@ -158,6 +158,18 @@ class LoopbackEpisodeTest(unittest.TestCase):
         fresh, _ = run_episode(self.client, "m", spec, toy_step, [0.0], 0, init["actions"], 30, "fake", epoch=5)
         self.assertGreater(fresh["adopted"], 5, fresh)
 
+    def test_delayed_older_initialize_does_not_reset_the_episode(self):
+        # A retried initialize gets a larger epoch; the first attempt arriving late is ignored.
+        spec = dict(mode="fis", s_min=1, window="adaptive", adopt="compatible", server_prefix=True)
+        self.client.control("fis", dict(operation="select_task", task="fake"))
+        init = self.client.control("fis", dict(operation="initialize", task="fake", observation=[0.0], seed=1,
+                                               epoch=10_000_001))
+        self.client.control("fis", dict(operation="initialize", task="fake", observation=[0.0], seed=1,
+                                        epoch=10_000_000))
+        result, _ = run_episode(self.client, "m", spec, toy_step, [0.0], 0, init["actions"], 30, "fake",
+                                epoch=10_000_001)
+        self.assertGreater(result["adopted"], 5, result)
+
     def test_summary_ignores_unpaired_and_disconnected_episodes(self):
         rows = [dict(method="seq", task="t", seed=s, success=True, steps=10, stall_ticks=0) for s in range(3)]
         rows += [dict(method="fis", task="t", seed=0, success=True, steps=10, stall_ticks=0),
