@@ -39,40 +39,40 @@
       ]
     },
     "my_dorm": {
-      "trace": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z/packet_trace",
-      "live_run": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z",
+      "trace": "runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z/packet_trace",
+      "live_run": "runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z",
       "methods": [
         "SEQ_s1",
         "FIS_sp_legacy"
       ]
     },
     "my_delay15": {
-      "trace": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-dorm-delay15-20261206-031350-364111Z/packet_trace",
-      "live_run": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-dorm-delay15-20261206-031350-364111Z",
+      "trace": "runs/final/live-rtc/strong/test/terry-dorm-delay15-20261206-031350-364111Z/packet_trace",
+      "live_run": "runs/final/live-rtc/strong/test/terry-dorm-delay15-20261206-031350-364111Z",
       "methods": [
         "SEQ_s1",
         "FIS_sp_legacy"
       ]
     },
     "my_delay30": {
-      "trace": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-netem-delay30-20261206-022655-268073Z/packet_trace",
-      "live_run": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-netem-delay30-20261206-022655-268073Z",
+      "trace": "runs/final/live-rtc/strong/test/terry-netem-delay30-20261206-022655-268073Z/packet_trace",
+      "live_run": "runs/final/live-rtc/strong/test/terry-netem-delay30-20261206-022655-268073Z",
       "methods": [
         "SEQ_s1",
         "FIS_sp_legacy"
       ]
     },
     "my_loss3": {
-      "trace": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-netem-loss3-20261206-023543-180136Z/packet_trace",
-      "live_run": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-netem-loss3-20261206-023543-180136Z",
+      "trace": "runs/final/live-rtc/strong/test/terry-netem-loss3-20261206-023543-180136Z/packet_trace",
+      "live_run": "runs/final/live-rtc/strong/test/terry-netem-loss3-20261206-023543-180136Z",
       "methods": [
         "SEQ_s1",
         "FIS_sp_legacy"
       ]
     },
     "L0_loss3": {
-      "trace": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-L0-loss3-20261206-032505-672845Z/packet_trace",
-      "live_run": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-L0-loss3-20261206-032505-672845Z",
+      "trace": "runs/final/live-rtc/strong/test/terry-L0-loss3-20261206-032505-672845Z/packet_trace",
+      "live_run": "runs/final/live-rtc/strong/test/terry-L0-loss3-20261206-032505-672845Z",
       "methods": [
         "SEQ_s1",
         "FIS_sp_bp"

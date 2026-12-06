@@ -95,8 +95,8 @@
       "extra_one_way_ms": 46.5
     },
     "live_dorm": {
-      "trace": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z/packet_trace",
-      "live_run": "../Wireless-RTC-repro/runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z",
+      "trace": "runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z/packet_trace",
+      "live_run": "runs/final/live-rtc/strong/test/terry-dorm-clear-20261206-030118-507579Z",
       "extra_one_way_ms": 1.5
     }
   }
