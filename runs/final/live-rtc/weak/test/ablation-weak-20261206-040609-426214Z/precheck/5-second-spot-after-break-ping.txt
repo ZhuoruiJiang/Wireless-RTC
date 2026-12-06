@@ -1,0 +1,187 @@
+
+Pinging 45.56.67.233 with 32 bytes of data:
+Reply from 45.56.67.233: bytes=32 time=95ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=103ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=43ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=97ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=111ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=214ms TTL=44
+Request timed out.
+Request timed out.
+Request timed out.
+Request timed out.
+Request timed out.
+Request timed out.
+Request timed out.
+Request timed out.
+Reply from 10.148.185.252: Destination host unreachable.
+Request timed out.
+Request timed out.
+Request timed out.
+Reply from 45.56.67.233: bytes=32 time=79ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=133ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=156ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=90ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=66ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=76ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=54ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=39ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=36ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=35ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=39ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=115ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=88ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=156ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=167ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=180ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=37ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=48ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=58ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=41ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=168ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=151ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=73ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=126ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=106ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=36ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=96ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=36ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=69ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=211ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=47ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=28ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=155ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=40ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=141ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=43ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=38ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=96ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=148ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Request timed out.
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=34ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+
+Ping statistics for 45.56.67.233:
+    Packets: Sent = 180, Received = 168, Lost = 12 (6% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 28ms, Maximum = 214ms, Average = 47ms

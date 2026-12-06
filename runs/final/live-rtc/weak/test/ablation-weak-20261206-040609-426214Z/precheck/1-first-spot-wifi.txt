@@ -1,0 +1,12 @@
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 154.9  Signal : 42%   Rssi : -80 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 154.9  Signal : 42%   Rssi : -77 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 154.9  Signal : 42%   Rssi : -79 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 68.8  Signal : 45%   Rssi : -78 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 103.2  Signal : 45%   Rssi : -78 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 51.6  Signal : 42%   Rssi : -78 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 103.2  Signal : 60%   Rssi : -78 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 103.2  Signal : 45%   Rssi : -78 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 103.2  Signal : 45%   Rssi : -77 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 103.2  Signal : 45%   Rssi : -78 
+ BSSID: 08:7b:87:ab:03:a7, Band: 6 GHz, Channel: 21  Band : 5 GHz  Channel : 161  Receive rate (Mbps) : 103.2  Signal : 45%   Rssi : -78 
+ BSSID: 08:7b:87:68:d7:09, Band: 5 GHz, Channel: 104  BSSID: 08:7b:87:68:d7:0a, Band: 5 GHz, Channel: 104  BSSID: 08:7b:87:68:d7:0f, Band: 5 GHz, Channel: 104  BSSID: 08:7b:87:68:d7:0b, Band: 5 GHz, Channel: 104  Band : 6 GHz  Channel : 117  Receive rate (Mbps) : 104  Signal : 54%   Rssi : -77 

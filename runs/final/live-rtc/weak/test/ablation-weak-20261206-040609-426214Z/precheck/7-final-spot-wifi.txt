@@ -1,0 +1,12 @@
+AP..63:ec:89,  Band rssi=-79
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80
+AP..63:ec:89,  Band rssi=-80

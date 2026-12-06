@@ -1,0 +1,67 @@
+
+Pinging 45.56.67.233 with 32 bytes of data:
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=43ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=81ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=116ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=40ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=33ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=31ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=29ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=158ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=162ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=45ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=43ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=57ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=58ms TTL=44
+Request timed out.
+Reply from 45.56.67.233: bytes=32 time=202ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=42ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=32ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=134ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=137ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=65ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=166ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=215ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=121ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=117ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=131ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=162ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=104ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=110ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=104ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=131ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=222ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=197ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=34ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=30ms TTL=44
+Reply from 45.56.67.233: bytes=32 time=132ms TTL=44
+
+Ping statistics for 45.56.67.233:
+    Packets: Sent = 60, Received = 59, Lost = 1 (1% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 29ms, Maximum = 222ms, Average = 71ms

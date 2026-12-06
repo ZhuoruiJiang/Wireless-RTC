@@ -1,0 +1,12 @@
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-78
+AP..68:d7:0f,  Band rssi=-80
+AP..68:d7:0f,  Band rssi=-80
