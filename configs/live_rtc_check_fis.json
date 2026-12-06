@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "label": "LIVE quick check (development): FIS_sp with ack-based upload-stuck rule",
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander"
+  ],
+  "seed": 42,
+  "episodes_per_task": 12,
+  "methods": {
+    "fis_sp": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true
+    }
+  }
+}

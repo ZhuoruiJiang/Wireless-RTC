@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "label": "SIMULATED ablation (not live Wi-Fi): RTC, SEQ (wireless RTC), OR, OR_sp, FIS, FIS_sp; recorded dorm trace (+30 ms each way / +3% random loss) and recorded hallway walking trace | FIS/FIS_sp: backpressure, no upload cancellation (fis-adaptive 4e6cdb6)",
+  "base_dir": "..",
+  "conditions": {
+    "strong": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a"
+    },
+    "delay30": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+      "extra_one_way_ms": 30
+    },
+    "loss3": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+      "random_loss": 0.03
+    },
+    "hallway": {
+      "trace": "runs/final/packet-trace/walking/test/hallway-20261205-153003-504847Z/phase_a"
+    }
+  },
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander",
+    "mjc_walker"
+  ],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": 30,
+  "offset_stride_s": 30,
+  "warmup_s": 5,
+  "control_ms": 20,
+  "service_ms": 10,
+  "methods": {
+    "RTC": {
+      "mode": "seq",
+      "s_min": 1,
+      "adopt": "newest",
+      "predictor": {
+        "fixed_steps": 1
+      }
+    },
+    "SEQ": {
+      "mode": "seq",
+      "s_min": 1,
+      "adopt": "newest"
+    },
+    "OR": {
+      "mode": "or",
+      "s_min": 1,
+      "adopt": "newest",
+      "window": "adaptive"
+    },
+    "OR_sp": {
+      "mode": "or",
+      "s_min": 1,
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "window": "adaptive"
+    },
+    "FIS": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "newest",
+      "cancel_rule": "none",
+      "backpressure": true
+    },
+    "FIS_sp": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "cancel_rule": "none",
+      "backpressure": true
+    }
+  }
+}

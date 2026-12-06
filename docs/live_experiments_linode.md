@@ -64,3 +64,13 @@ use it as a result.
 
 Experiments A and B use different task sets, transports and code, so their numbers
 cannot be compared directly.
+
+## Experiment C: six-method ablation (branch `fis-adaptive`, `configs/live_rtc_ablation.json`)
+
+Methods RTC, SEQ, OR, OR_sp, FIS, FIS_sp; tasks catcher_v3, hard_lunar_lander, mjc_walker;
+30 episodes per task. Results table: `docs/ablation_results.md`.
+
+- `runs/final/live-rtc/strong/development/check-*`: quick checks while fixing OR (adaptive
+  window) and FIS (upload cancellation); development only.
+- `runs/final/live-rtc/strong/test/ablation-dorm-*` (three folders): dorm, no netem, code
+  before 4e6cdb6. Superseded; rerun with the merged code.

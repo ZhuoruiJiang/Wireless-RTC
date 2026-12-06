@@ -1,0 +1,89 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE quick check (development): FIS_sp with ack-based upload-stuck rule",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander"
+    ],
+    "seed": 42,
+    "episodes_per_task": 12,
+    "methods": {
+      "fis_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      }
+    }
+  },
+  "server": "45.56.67.233",
+  "port": 4434,
+  "notes": "dorm desk, stationary; netem loss3 on server (UDP 4434, both directions); ack-based upload-stuck rule",
+  "status": "completed",
+  "started_wall_ns": 1796522078778021900,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "grasp_easy",
+      "cartpole_thrust",
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker",
+      "catapult",
+      "mjc_half_cheetah",
+      "mjc_swimmer",
+      "h17_unicycle",
+      "chain_lander",
+      "trampoline",
+      "car_launch"
+    ],
+    "active_task": "catcher_v3",
+    "task": "catcher_v3",
+    "horizon": 8,
+    "action_dim": 6,
+    "observation_dim": 679,
+    "level": "worlds/l/catcher_v3.json",
+    "level_sha256": "295e345ba2ae4933f60ed68f9fb02388075eef91fec748a892710d098cd652a3",
+    "checkpoint_sha256": "926d2d3821fb31be8cfa24532711efe52ba10d62786e332a48c5a20431b43c00",
+    "parameters": 3072006,
+    "jax_version": "0.4.35",
+    "devices": [
+      "TFRT_CPU_0"
+    ]
+  },
+  "reconnects": {},
+  "summary": {
+    "excluded_episodes": 0,
+    "fis_sp": {
+      "episodes": 24,
+      "success_pct": 45.833333333333336,
+      "stall_pct": 15.753887762001352,
+      "requests_per_s": 37.2210953346856,
+      "overrun_pct": 0.0676132521974307,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.094277200235844
+    }
+  },
+  "packet_trace": {
+    "up": {
+      "datagrams": 7134,
+      "lost_pct": 3.0137370339220633
+    },
+    "down": {
+      "datagrams": 4452,
+      "lost_pct": 3.032345013477089
+    }
+  },
+  "ended_wall_ns": 1796522144694315300
+}

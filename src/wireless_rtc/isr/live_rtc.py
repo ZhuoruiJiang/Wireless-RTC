@@ -56,9 +56,11 @@ from wireless_rtc.network.packet_trace import Clock
 # (GetSystemTimeAsFileTime) can tick in 15.6 ms steps, too coarse for packet traces.
 WALL = Clock()
 
-ALPN = {"seq": "wrtc-rtc-seq", "fis": "wrtc-rtc-fis"}
-BOOK_MODE = {"seq": "or", "fis": "fis"}          # seq shares one reliable stream, like OR
-MODE_OF_ALPN = {v: k for k, v in ALPN.items()}
+# "or" is the client side of the shared-stream protocol with more than one request in flight;
+# the server treats it exactly like "seq".
+ALPN = {"seq": "wrtc-rtc-seq", "or": "wrtc-rtc-seq", "fis": "wrtc-rtc-fis"}
+BOOK_MODE = {"seq": "or", "or": "or", "fis": "fis"}   # seq shares one reliable stream, like OR
+MODE_OF_ALPN = {"wrtc-rtc-seq": "seq", "wrtc-rtc-fis": "fis"}
 HEADER = struct.Struct("!BIiQ")                   # kind, request_id, tick, send_ns
 REQUEST, REPLY, BUSY, CONTROL, CONTROL_REPLY = 1, 2, 3, 4, 5
 CONTROL_MS = 20.0
@@ -783,7 +785,7 @@ class QuicRtcClient:
             proto.sent_base.clear()
             proto.newest_received = None
             self.books[mode] = proto.book
-            if proto.mode == "seq":
+            if proto.mode in ("seq", "or"):
                 proto.shared_stream = None
             done.set()
 
@@ -841,6 +843,16 @@ def _predict_steps(records, order, now_ms, window=8, q=0.5, initial_ms=60.0, con
     return delay_steps(values[min(len(values) - 1, int(q * len(values)))], control_ms)
 
 
+def _predict_inference_steps(records, order, window=8, initial_ms=12.0, control_ms=CONTROL_MS):
+    """Vanilla RTC: rolling p50 of the server's inference time only (network delay ignored)."""
+    values = [records[rid]["inference_ms"] for rid in reversed(order)
+              if records[rid].get("inference_ms") is not None][:window]
+    if not values:
+        return delay_steps(initial_ms, control_ms)
+    values.sort()
+    return delay_steps(values[len(values) // 2], control_ms)
+
+
 def run_episode(client, method, spec, step, observation, state, initial_actions, max_steps, task,
                 action_ranges=None, telemetry=None, sleep=True, epoch=None):
     """Paced live episode (20 ms ticks). Returns (result dict, request records)."""
@@ -853,6 +865,10 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
     adopt = spec.get("adopt", "newest")
     control_ms = float(spec.get("control_ms") or CONTROL_MS)   # K-pi0: 125 ms per tick
     pad_bytes = int(spec.get("pad_bytes") or 0)
+    if spec.get("predictor") == "inference":      # vanilla RTC
+        predict = lambda now_ms: _predict_inference_steps(records, order, control_ms=control_ms)
+    else:                                          # wireless RTC: full response time
+        predict = lambda now_ms: _predict_steps(records, order, now_ms, control_ms=control_ms)
     backup = None                        # (actions, observation tick, request id)
     client.reset_book(mode)
     proto = client.protocols[mode]
@@ -930,7 +946,7 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
             backup = None
         need = horizon
         if backup is not None and spec.get("early_backup"):
-            need = horizon - 1 - _predict_steps(records, order, now_ms, control_ms=control_ms)
+            need = horizon - 1 - predict(now_ms)
         if backup is not None and tick - origin >= need and backup[1] > origin:
             chunk, origin = backup[0], backup[1]
             records[backup[2]].update(outcome="backup_adopted", adopted_tick=tick)
@@ -960,7 +976,7 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
         held = backpressure and proto.backlogged and len(outstanding) < limit and tick >= last_sent + s_min
         counts["held"] += held
         if not held and len(outstanding) < limit and tick >= last_sent + s_min and client.connected(mode):
-            raw_d = _predict_steps(records, order, now_ms, control_ms=control_ms)
+            raw_d = predict(now_ms)
             d = min(raw_d, runway)
             previous = list(chunk[offset:]) + [zero] * (horizon - runway) if runway else [zero] * horizon
             rid = client.next_rid()
@@ -1070,7 +1086,7 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
                     if selected.get("level_sha256") != sim.level_sha256:
                         raise RuntimeError(f"Server level for {task} does not match the client")
                 names = list(methods)
-                for episode in range(config["episodes_per_task"]):
+                for episode in range(config.get("first_episode", 0), config["episodes_per_task"]):
                     seed = (config["seed"] + episode) % 2**32
                     order = names if episode % 2 == 0 else names[::-1]
                     for method in order:
@@ -1091,9 +1107,9 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
                                 manifest["control_timeouts"] = manifest.get("control_timeouts", 0) + 1
                                 print(f"initialize failed ({task} ep {episode} {method}: {type(exc).__name__}), "
                                       "retrying", flush=True)
-                                if not client.connected(spec["mode"]):
-                                    client.reconnect(spec["mode"])
-                                    client.reset_book(spec["mode"])
+                                # a connection can stay open yet stop answering: reconnect anyway
+                                client.reconnect(spec["mode"])
+                                client.reset_book(spec["mode"])
                         else:
                             raise TimeoutError("initialize failed 5 times: is the server reachable?")
                         manifest["reconnects"] = dict(client.reconnects)
@@ -1235,6 +1251,7 @@ def main(argv=None):
     r.add_argument("--config", default="configs/live_rtc.json")
     r.add_argument("--episodes-per-task", type=int)
     r.add_argument("--tasks", nargs="+")
+    r.add_argument("--first-episode", type=int, default=0)
     r.add_argument("--no-wifi", action="store_true")
     r.add_argument("--wifi-interface")
     r.add_argument("--notes", default="")
@@ -1258,6 +1275,8 @@ def main(argv=None):
         config["episodes_per_task"] = args.episodes_per_task
     if args.tasks:
         config["tasks"] = args.tasks
+    if args.first_episode:
+        config["first_episode"] = args.first_episode     # resume an interrupted session
     output = resolve_output(args)
     print(f"Output: {output}", flush=True)
     run_session(args.server, args.port, config, output, telemetry_interface=args.wifi_interface,

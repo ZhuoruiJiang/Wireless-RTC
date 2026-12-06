@@ -1,0 +1,191 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE remote RTC over QUIC, ablation: RTC (vanilla: predicts inference time only), SEQ (wireless RTC: predicts full response time), OR, OR_sp, FIS (= OR + independent streams + cancellation + adaptive window), FIS_sp (= OR_sp + the same)",
+    "tasks": [
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker"
+    ],
+    "seed": 42,
+    "episodes_per_task": 25,
+    "methods": {
+      "RTC": {
+        "mode": "seq",
+        "s_min": 1,
+        "predictor": "inference"
+      },
+      "SEQ": {
+        "mode": "seq",
+        "s_min": 1
+      },
+      "OR": {
+        "mode": "or",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "newest"
+      },
+      "OR_sp": {
+        "mode": "or",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      },
+      "FIS": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "newest"
+      },
+      "FIS_sp": {
+        "mode": "fis",
+        "s_min": 1,
+        "window": "adaptive",
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      }
+    }
+  },
+  "server": "45.56.67.233",
+  "port": 4434,
+  "notes": "dorm desk, stationary; no netem; real Wi-Fi",
+  "status": "error",
+  "started_wall_ns": 1796524580264194300,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "grasp_easy",
+      "cartpole_thrust",
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker",
+      "catapult",
+      "mjc_half_cheetah",
+      "mjc_swimmer",
+      "h17_unicycle",
+      "chain_lander",
+      "trampoline",
+      "car_launch"
+    ],
+    "active_task": "mjc_walker",
+    "task": "mjc_walker",
+    "horizon": 8,
+    "action_dim": 6,
+    "observation_dim": 679,
+    "level": "worlds/l/mjc_walker.json",
+    "level_sha256": "ec439be32710102d66df2be05977f4a6881de9ce8884bb48af0c833cb3673043",
+    "checkpoint_sha256": "7c0f6afa298f7eb09a91e1355b9cd94823935ec0590fe94a3e3dbdac01dc98f6",
+    "parameters": 3072006,
+    "jax_version": "0.4.35",
+    "devices": [
+      "TFRT_CPU_0"
+    ]
+  },
+  "reconnects": {},
+  "control_timeouts": 5,
+  "error": "TimeoutError: initialize failed 5 times: is the server reachable?",
+  "summary": {
+    "excluded_episodes": 0,
+    "RTC": {
+      "episodes": 64,
+      "success_pct": 67.1875,
+      "stall_pct": 0.0,
+      "requests_per_s": 16.861451460885956,
+      "overrun_pct": 0.01885014137606032,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.195881968213446
+    },
+    "SEQ": {
+      "episodes": 64,
+      "success_pct": 70.3125,
+      "stall_pct": 0.1775883502042266,
+      "requests_per_s": 16.799857929319835,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.1906765462693936,
+      "paired_vs_RTC": {
+        "only_this": 10,
+        "only_baseline": 8,
+        "mcnemar_p": 0.8145294189453125
+      }
+    },
+    "OR": {
+      "episodes": 64,
+      "success_pct": 64.0625,
+      "stall_pct": 0.3702397743300423,
+      "requests_per_s": 48.122355430183354,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 98.7429897505318,
+      "jump_p95_mean": 1.1648653199669932,
+      "paired_vs_RTC": {
+        "only_this": 10,
+        "only_baseline": 12,
+        "mcnemar_p": 0.8318119049072266
+      }
+    },
+    "OR_sp": {
+      "episodes": 64,
+      "success_pct": 76.5625,
+      "stall_pct": 0.2882363538101243,
+      "requests_per_s": 48.0994415420645,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2241621537536203,
+      "paired_vs_RTC": {
+        "only_this": 13,
+        "only_baseline": 7,
+        "mcnemar_p": 0.26317596435546875
+      }
+    },
+    "FIS": {
+      "episodes": 64,
+      "success_pct": 59.375,
+      "stall_pct": 0.47501759324419424,
+      "requests_per_s": 48.055946516537645,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 98.70656370656371,
+      "jump_p95_mean": 1.1519759583511056,
+      "paired_vs_RTC": {
+        "only_this": 7,
+        "only_baseline": 12,
+        "mcnemar_p": 0.359283447265625
+      }
+    },
+    "FIS_sp": {
+      "episodes": 64,
+      "success_pct": 79.6875,
+      "stall_pct": 3.1255745541459827,
+      "requests_per_s": 46.37801066372495,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 1.2027406467298025,
+      "paired_vs_RTC": {
+        "only_this": 14,
+        "only_baseline": 6,
+        "mcnemar_p": 0.11531829833984375
+      }
+    }
+  },
+  "packet_trace": {
+    "up": {
+      "datagrams": 171933,
+      "lost_pct": 0.0029081095543031297
+    },
+    "down": {
+      "datagrams": 68658,
+      "lost_pct": 0.0
+    }
+  },
+  "ended_wall_ns": 1796525598235886100
+}

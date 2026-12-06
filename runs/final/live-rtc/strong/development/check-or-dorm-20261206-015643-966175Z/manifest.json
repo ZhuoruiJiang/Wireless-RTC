@@ -1,0 +1,109 @@
+{
+  "kind": "live_rtc_quic",
+  "label": "LIVE remote RTC over QUIC on real Wi-Fi (Kinetix simulated on the laptop)",
+  "config": {
+    "schema_version": 1,
+    "label": "LIVE quick check (development): OR newest vs OR with compatible adoption + server-held prefix",
+    "tasks": [
+      "grasp_easy",
+      "hard_lunar_lander"
+    ],
+    "seed": 42,
+    "episodes_per_task": 15,
+    "methods": {
+      "or_s1": {
+        "mode": "or",
+        "s_min": 1,
+        "window": 16,
+        "adopt": "newest"
+      },
+      "or_sp": {
+        "mode": "or",
+        "s_min": 1,
+        "window": 16,
+        "adopt": "compatible",
+        "server_prefix": true,
+        "early_backup": true
+      }
+    }
+  },
+  "server": "45.56.67.233",
+  "port": 4434,
+  "notes": "dorm desk, stationary; no netem; quick check OR vs OR_sp",
+  "status": "completed",
+  "started_wall_ns": 1796522203976175700,
+  "server_describe": {
+    "status": "ok",
+    "protocol_version": 3,
+    "control_modes": {
+      "naive": "none",
+      "rtc": "inference_ms",
+      "wireless_rtc": "response_rtt_ms"
+    },
+    "available_tasks": [
+      "grasp_easy",
+      "cartpole_thrust",
+      "catcher_v3",
+      "hard_lunar_lander",
+      "mjc_walker",
+      "catapult",
+      "mjc_half_cheetah",
+      "mjc_swimmer",
+      "h17_unicycle",
+      "chain_lander",
+      "trampoline",
+      "car_launch"
+    ],
+    "active_task": "hard_lunar_lander",
+    "task": "hard_lunar_lander",
+    "horizon": 8,
+    "action_dim": 6,
+    "observation_dim": 679,
+    "level": "worlds/l/hard_lunar_lander.json",
+    "level_sha256": "867e87f81b29bfaa2293a8956685c27a7aa697b04a280ded6714e9c6403cc40f",
+    "checkpoint_sha256": "bbeef45ba75fc5b411b563ee3a592abcf2290109f30c85e43071ebcc6c58063f",
+    "parameters": 3072006,
+    "jax_version": "0.4.35",
+    "devices": [
+      "TFRT_CPU_0"
+    ]
+  },
+  "reconnects": {},
+  "summary": {
+    "excluded_episodes": 0,
+    "or_s1": {
+      "episodes": 30,
+      "success_pct": 93.33333333333333,
+      "stall_pct": 0.0,
+      "requests_per_s": 50.0,
+      "overrun_pct": 0.07092198581560284,
+      "stale_prefix_pct": 97.65625,
+      "jump_p95_mean": 1.0483656355650848
+    },
+    "or_sp": {
+      "episodes": 30,
+      "success_pct": 96.66666666666667,
+      "stall_pct": 0.0,
+      "requests_per_s": 50.0,
+      "overrun_pct": 0.0,
+      "stale_prefix_pct": 0.0,
+      "jump_p95_mean": 0.9601651833543872,
+      "paired_vs_or_s1": {
+        "only_this": 2,
+        "only_baseline": 1,
+        "mcnemar_p": 1.0
+      }
+    }
+  },
+  "packet_trace": {
+    "up": {
+      "datagrams": 17173,
+      "lost_pct": 0.0174692831770803
+    },
+    "down": {
+      "datagrams": 6411,
+      "lost_pct": 0.0
+    }
+  },
+  "ended_wall_ns": 1796522317292133500
+}

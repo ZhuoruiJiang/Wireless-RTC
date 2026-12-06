@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "label": "LIVE quick check (development): OR newest vs OR with compatible adoption + server-held prefix",
+  "tasks": [
+    "grasp_easy",
+    "hard_lunar_lander"
+  ],
+  "seed": 42,
+  "episodes_per_task": 15,
+  "methods": {
+    "or_s1": {
+      "mode": "or",
+      "s_min": 1,
+      "window": 16,
+      "adopt": "newest"
+    },
+    "or_sp": {
+      "mode": "or",
+      "s_min": 1,
+      "window": 16,
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true
+    }
+  }
+}
