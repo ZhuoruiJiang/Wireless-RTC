@@ -66,6 +66,15 @@
       "cancel_rule": "none",
       "backpressure": true
     },
+    "FIS_compat": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "early_backup": true,
+      "cancel_rule": "none",
+      "backpressure": true
+    },
     "FIS_sp": {
       "mode": "fis",
       "s_min": 1,
