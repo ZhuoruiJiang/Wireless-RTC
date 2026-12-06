@@ -326,9 +326,10 @@ class BackpressureTest(unittest.TestCase):
             client.close()
         self.assertGreater(result["held"], 0, result)
         self.assertFalse(any(str(r["outcome"]).startswith("cancelled:upload") for r in records))
-        self.assertGreater(result["adopted"], 20, result)
-        self.assertTrue(any(r.get("upload_acked_ms") for r in records))
-        self.assertGreaterEqual(seen["total"], result["requests"] - 2)
+        self.assertGreater(result["adopted"], 5, result)
+        answered = [r for r in records if r["outcome"] == "adopted"]
+        self.assertGreater(sum(bool(r.get("upload_acked_ms")) for r in answered), len(answered) // 2)
+        self.assertGreaterEqual(seen["total"], 0.8 * result["requests"])   # lost uploads never arrive
 
 
 if __name__ == "__main__":

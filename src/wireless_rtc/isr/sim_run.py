@@ -264,7 +264,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
                         if adaptive is not None and tick >= 0:
                             adaptive.give_up()
                     elif (f and not f.get("warmup") and r.request_id not in given_up and r.state == "cancelled"
-                          and r.reason in CONGESTION):   # same congestion signal as live_rtc
+                          and r.reason in CONGESTION and cancel_rule != "legacy"):   # as live_rtc
                         given_up.add(r.request_id)
                         if adaptive is not None and tick >= 0:
                             adaptive.give_up()
@@ -493,16 +493,39 @@ def hash_seed(*parts):
     return int(hashlib.sha256(":".join(map(str, parts)).encode()).hexdigest()[:8], 16)
 
 
+def live_episode_starts(run_dir, control_ms=20.0):
+    """Alignment with a live session (isr.live_rtc run): {(task, method, episode): start ms}
+    in the time base of the session's own packet trace (run_dir/packet_trace, loaded by
+    TraceLink: 0 = the first uplink datagram). The start is the first request's send time
+    minus its tick, both on the laptop's clock."""
+    run_dir = Path(run_dir)
+    t0 = None
+    with open(run_dir / "packet_trace" / "packets_up.csv", newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["flow"] == "1" and r["fragment"] == "0":
+                t = int(r["send_ns"])
+                t0 = t if t0 is None else min(t0, t)
+    starts = {}
+    with open(run_dir / "requests.csv", newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if not r.get("wall_ns"):
+                continue
+            k = (r["task"], r["method"], int(r["episode"]))
+            start = (int(r["wall_ns"]) - t0) / 1e6 - int(r["tick"]) * control_ms
+            starts[k] = min(starts.get(k, start), start)
+    return starts
+
+
 def conditions_of(config):
     """{name: {"trace": path, "random_loss": p}}; a plain "traces" map means no added loss."""
     if "conditions" in config:
         return {name: dict(trace=c["trace"], random_loss=c.get("random_loss", 0.0), methods=c.get("methods"),
                            burst=c.get("burst"), burst_ms=c.get("burst_ms"),
                            extra_one_way_ms=c.get("extra_one_way_ms", 0.0),
-                           max_outage_ms=c.get("max_outage_ms"))
+                           max_outage_ms=c.get("max_outage_ms"), live_run=c.get("live_run"))
                 for name, c in config["conditions"].items()}
     return {name: dict(trace=path, random_loss=0.0, methods=None, burst=None, extra_one_way_ms=0.0,
-                      max_outage_ms=None)
+                      max_outage_ms=None, live_run=None)
             for name, path in config["traces"].items()}
 
 
@@ -670,10 +693,21 @@ def run(config, config_path, output):
                 offsets = episode_offsets(trace_link.duration_ms, config["episodes"],
                                           max_steps * control_ms + 2000 + warmup_ms,
                                           config.get("offset_stride_s", 7.919) * 1000)
+                starts = live_episode_starts(base / cond["live_run"], control_ms) if cond.get("live_run") else None
                 for method, spec in config["methods"].items():
                     if cond["methods"] is not None and method not in cond["methods"]:
                         continue                          # this condition runs a subset of the methods
+                    if starts is not None:
+                        # replay each live episode at the trace time where it actually ran
+                        live_name = spec.get("live_method", method)
+                        mine = {e: t for (tk, m, e), t in starts.items() if tk == task and m == live_name}
+                        offsets = [max(0.0, mine[e] - 1000.0 - warmup_ms) if e in mine else None
+                                   for e in range(max(mine) + 1 if mine else 0)]
+                        if config.get("episodes") not in (None, "all"):
+                            offsets = offsets[:int(config["episodes"])]
                     for episode in range(len(offsets)):
+                        if offsets[episode] is None:
+                            continue
                         seed = (config["seed"] + episode) % 2**32
                         link = make_link(trace_link, cond, hash_seed(seed, trace_name))
                         key = jax.random.key(seed)

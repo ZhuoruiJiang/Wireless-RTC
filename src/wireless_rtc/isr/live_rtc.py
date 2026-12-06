@@ -198,7 +198,8 @@ class RtcServerProtocol(QuicConnectionProtocol):
     def _request(self, stream_id, rid, tick, obj, recv_ns):
         self.stream_of[rid] = stream_id
         self.rid_of_stream.setdefault(stream_id, rid)
-        entry = dict(mode=self.mode, epoch=obj.get("epoch"), request_id=rid, tick=tick, recv_ns=recv_ns,
+        entry = dict(connection=id(self), mode=self.mode, epoch=obj.get("epoch"), request_id=rid, tick=tick,
+                     recv_ns=recv_ns,
                      decision=None, infer_start_ns=None, infer_end_ns=None, reply_sent=None)
         self.request_log.append(entry)     # every request that reached the server (diagnostics)
         if obj.get("epoch") != getattr(self, "epoch", None):
@@ -544,8 +545,13 @@ class _ClientProtocol(QuicConnectionProtocol):
                     backlogged = True
                 elif times[0] is None:
                     times[0] = now_ms
-                if times[1] is None and _sender_finished(self._quic, r.stream_id):
-                    times[1] = now_ms
+            # acknowledgement: also for requests no longer live (the ACK of a request's last
+            # packet usually arrives with its reply, after the reply took it out of live)
+            for rid, times in self.upload_times.items():
+                if times[1] is None and times[0] is not None:
+                    sid = self.stream_of_rid.get(rid)
+                    if sid is not None and _sender_finished(self._quic, sid):
+                        times[1] = now_ms
             self.backlogged = backlogged
 
     def __init__(self, *args, **kwargs):
@@ -915,7 +921,7 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
             elif kind in ("cancelled", "server_reset"):
                 r.setdefault("cancel_ms", at_ms)
                 outstanding.discard(rid)
-                if kind == "cancelled" and obj in CONGESTION and adaptive is not None:
+                if kind == "cancelled" and obj in CONGESTION and adaptive is not None                         and proto.cancel_rule != "legacy":   # legacy variants keep their old behaviour
                     adaptive.give_up()          # the path is slower than our send rate: shrink W
                 if r["outcome"] == "pending":
                     r["outcome"] = f"{kind}:{obj}"
@@ -1123,6 +1129,11 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
     finally:
         manifest["summary"] = summarize(episodes_rows)
         save()                # before the trace fetch, which a second Ctrl+C may abort
+        if log_start is not None and client.connected(modes[0]):
+            try:      # packet trace of the session's own traffic (isr.trace_link format)
+                manifest["packet_trace"] = fetch_packet_trace(client, modes[0], log_start, output / "packet_trace")
+            except BaseException as exc:
+                manifest["packet_trace"] = dict(error=f"{type(exc).__name__}: {exc}")
         if request_log_start is not None and client.connected(modes[0]):
             try:      # diagnostics: every request as the server saw it
                 rows, index = [], request_log_start
@@ -1134,13 +1145,8 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
                         break
                 _write(output / "server_requests.csv", rows)
                 manifest["server_requests"] = len(rows)
-            except BaseException as exc:
+            except Exception as exc:
                 manifest["server_requests"] = f"{type(exc).__name__}: {exc}"
-        if log_start is not None and client.connected(modes[0]):
-            try:      # packet trace of the session's own traffic (isr.trace_link format)
-                manifest["packet_trace"] = fetch_packet_trace(client, modes[0], log_start, output / "packet_trace")
-            except BaseException as exc:
-                manifest["packet_trace"] = dict(error=f"{type(exc).__name__}: {exc}")
         client.close()
         manifest["ended_wall_ns"] = WALL.now()
         manifest["summary"] = summarize(episodes_rows)
