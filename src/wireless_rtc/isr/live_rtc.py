@@ -99,6 +99,7 @@ class RtcServerProtocol(QuicConnectionProtocol):
         self.mode, self.book = None, None
         self.buffers = defaultdict(bytearray)
         self.stream_of, self.dead = {}, set()
+        self.rid_of_stream = {}        # O(1) lookup on STOP_SENDING (cleared every episode)
 
     def quic_event_received(self, event):
         if isinstance(event, ProtocolNegotiated):
@@ -119,7 +120,7 @@ class RtcServerProtocol(QuicConnectionProtocol):
             self.buffers.pop(event.stream_id, None)
         elif isinstance(event, StopSendingReceived):
             self.dead.add(event.stream_id)
-            rid = next((r for r, s in self.stream_of.items() if s == event.stream_id), None)
+            rid = self.rid_of_stream.get(event.stream_id)
             if rid is not None and self.book is not None:
                 self.book.reply_delivered(rid)
             if self.mode == "fis":
@@ -153,6 +154,8 @@ class RtcServerProtocol(QuicConnectionProtocol):
                 self.epoch = epoch
                 for other in list(self.book.sending):
                     self._reset(self.stream_of.get(other, -1), SUPERSEDED)
+                self.stream_of.clear()       # earlier episodes' requests: keep the maps bounded
+                self.rid_of_stream.clear()
                 self.book = ServerBook(BOOK_MODE[self.mode])
                 self.last_chunk = None
 
@@ -188,6 +191,7 @@ class RtcServerProtocol(QuicConnectionProtocol):
 
     def _request(self, stream_id, rid, tick, obj, recv_ns):
         self.stream_of[rid] = stream_id
+        self.rid_of_stream.setdefault(stream_id, rid)
         if obj.get("epoch") != getattr(self, "epoch", None):
             # A late request from an earlier episode (ticks restart every episode):
             # it must not reach the fresh book, where it would make new ticks look stale.
@@ -239,7 +243,7 @@ class RtcServerProtocol(QuicConnectionProtocol):
                 # With a server-held prefix the newer chunk continues the older reply:
                 # resetting that reply would leave the robot without the chunk it needs.
                 for other in superseded:
-                    self._reset(self.stream_of[other], SUPERSEDED)
+                    self._reset(self.stream_of.get(other, -1), SUPERSEDED)
             if stream_id in self.dead or not current_episode:
                 book.reply_delivered(rid)
                 return
@@ -607,6 +611,8 @@ class QuicRtcClient:
         self.failure = None
         self._stop = None
         self._rid = 0
+        self.contexts = {}
+        self.reconnects = defaultdict(int)
         self.thread = threading.Thread(target=self._run, args=(modes,), name="quic-client", daemon=True)
         self.thread.start()
         if not self.ready.wait(connect_timeout) or self.failure:
@@ -616,31 +622,56 @@ class QuicRtcClient:
         async def main():
             self.loop = asyncio.get_running_loop()
             self._stop = asyncio.Event()
-            contexts = []
             try:
                 for mode in modes:
-                    config = QuicConfiguration(is_client=True, alpn_protocols=[ALPN[mode]],
-                                               verify_mode=ssl.CERT_NONE, idle_timeout=120.0,
-                                               server_name="wireless-rtc-live")
-                    ctx = connect(self.host, self.port, configuration=config, create_protocol=_ClientProtocol)
-                    proto = await asyncio.wait_for(ctx.__aenter__(), timeout=8)
-                    self.datagram_log.wrap_receiver(proto)   # handshake packets are not logged
-                    proto.mode, proto.book, proto.events = mode, ClientBook(BOOK_MODE[mode], horizon=self.horizon), \
-                        self.events[mode]
-                    self.protocols[mode], self.books[mode] = proto, proto.book
-                    contexts.append(ctx)
+                    await self._open(mode)
             except Exception as exc:
                 self.failure = f"{type(exc).__name__}: {exc}"
                 self.ready.set()
                 return
             self.ready.set()
             await self._stop.wait()
-            for ctx in contexts:
+            for ctx in self.contexts.values():
                 try:
                     await ctx.__aexit__(None, None, None)
                 except Exception:
                     pass
         run_precise(main())
+
+    async def _open(self, mode):
+        """(Re)open the connection of one method; runs on the QUIC thread."""
+        old = self.contexts.pop(mode, None)
+        if old is not None:
+            try:
+                await asyncio.wait_for(old.__aexit__(None, None, None), timeout=2)
+            except Exception:
+                pass
+        config = QuicConfiguration(is_client=True, alpn_protocols=[ALPN[mode]],
+                                   verify_mode=ssl.CERT_NONE, idle_timeout=120.0,
+                                   server_name="wireless-rtc-live")
+        ctx = connect(self.host, self.port, configuration=config, create_protocol=_ClientProtocol)
+        proto = await asyncio.wait_for(ctx.__aenter__(), timeout=8)
+        self.datagram_log.wrap_receiver(proto)   # handshake packets are not logged
+        proto.mode, proto.book, proto.events = mode, ClientBook(BOOK_MODE[mode], horizon=self.horizon), \
+            self.events[mode]
+        self.protocols[mode], self.books[mode] = proto, proto.book
+        self.contexts[mode] = ctx
+
+    def reconnect(self, mode, give_up_s=900.0):
+        """Open a new connection after the old one was terminated (e.g. an outage longer
+        than the idle timeout). Blocks the control thread; only called between episodes."""
+        deadline = time.perf_counter() + give_up_s
+        while True:
+            try:
+                asyncio.run_coroutine_threadsafe(self._open(mode), self.loop).result(15)
+                self.reconnects[mode] += 1
+                print(f"reconnected ({mode})", flush=True)
+                return
+            except Exception as exc:
+                if time.perf_counter() > deadline:
+                    raise ConnectionError(f"could not reconnect ({mode}) for {give_up_s:.0f} s: {exc}")
+                print(f"reconnect ({mode}) failed: {type(exc).__name__}; retrying", flush=True)
+                time.sleep(2.0)
 
     def next_rid(self):
         self._rid += 1
@@ -654,6 +685,8 @@ class QuicRtcClient:
         self.loop.call_soon_threadsafe(lambda: proto.apply(proto.book.tick(current_tick)))
 
     def control(self, mode, obj, timeout=60.0):
+        if not self.connected(mode):
+            self.reconnect(mode)
         proto, rid = self.protocols[mode], self.next_rid()
 
         async def call():
@@ -764,9 +797,8 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
     previous_action, previous_empty, previous_origin = None, True, None
     last_sent, solved, tick = -10**9, False, 0
     wifi_rows = []
-    start = time.perf_counter()
+    boundary = time.perf_counter()     # start of the current tick
     while tick < max_steps:
-        boundary = start + tick * CONTROL_MS / 1000
         now_ms = time.perf_counter() * 1000
         # 1. replies and transport events received so far
         while True:
@@ -880,13 +912,20 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
         observation, state, success, done = step(state, action)
         solved = solved or success
         previous_action, previous_empty, previous_origin = action, empty, origin
-        counts["overrun_ticks"] += (time.perf_counter() - boundary) * 1000 > CONTROL_MS
+        overran = (time.perf_counter() - boundary) * 1000 > CONTROL_MS
+        counts["overrun_ticks"] += overran
         tick += 1
         if done:
             break
-        if sleep:
-            while (wait := start + tick * CONTROL_MS / 1000 - time.perf_counter()) > 0:
-                time.sleep(wait)
+        if overran:
+            # Never run a burst of catch-up ticks after an overrun (that would compress
+            # physics time and shrink network delay in tick units): start the next tick now.
+            boundary = time.perf_counter()
+        else:
+            boundary += CONTROL_MS / 1000
+            if sleep:
+                while (wait := boundary - time.perf_counter()) > 0:
+                    time.sleep(wait)
     executed = sum(age_hist[:-1])
     longest = streak = 0
     result = dict(method=method, success=bool(solved), steps=tick, stall_ticks=age_hist[horizon],
@@ -950,7 +989,7 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
                         obs, state = sim.reset(key)
                         jax.block_until_ready(sim.step(key, state, jnp.zeros(sim.action_dim)))
                         client.reset_book(spec["mode"])  # cancel leftovers before the server resets
-                        for attempt in range(3):     # an outage can stall a control exchange
+                        for attempt in range(5):     # an outage can stall a control exchange
                             # a new, larger epoch per attempt: a delayed earlier attempt is ignored
                             epoch = client.next_rid()
                             request = dict(operation="initialize", task=task,
@@ -958,11 +997,16 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
                             try:
                                 initial = client.control(spec["mode"], request, timeout=20.0)
                                 break
-                            except TimeoutError:
+                            except (TimeoutError, ConnectionError) as exc:
                                 manifest["control_timeouts"] = manifest.get("control_timeouts", 0) + 1
-                                print(f"initialize timed out ({task} ep {episode} {method}), retrying", flush=True)
+                                print(f"initialize failed ({task} ep {episode} {method}: {type(exc).__name__}), "
+                                      "retrying", flush=True)
+                                if not client.connected(spec["mode"]):
+                                    client.reconnect(spec["mode"])
+                                    client.reset_book(spec["mode"])
                         else:
-                            raise TimeoutError("initialize failed 3 times: is the server reachable?")
+                            raise TimeoutError("initialize failed 5 times: is the server reachable?")
+                        manifest["reconnects"] = dict(client.reconnects)
                         env_key = jax.random.fold_in(key, 1)
 
                         def step(state, action):

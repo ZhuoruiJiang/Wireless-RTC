@@ -203,6 +203,53 @@ class LoopbackEpisodeTest(unittest.TestCase):
         self.assertEqual(out["fis"]["paired_vs_seq"]["only_baseline"], 0)
 
 
+class RobustnessTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = LoopbackServer(FakeRegistry())
+
+    def test_control_reconnects_after_the_connection_was_terminated(self):
+        client = QuicRtcClient("127.0.0.1", self.server.port, ["seq", "fis"])
+        try:
+            proto = client.protocols["fis"]
+            client.loop.call_soon_threadsafe(proto.close)
+            deadline = time.time() + 5
+            while client.connected("fis") and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertFalse(client.connected("fis"))
+            client.control("fis", dict(operation="select_task", task="fake"))
+            self.assertTrue(client.connected("fis"))
+            self.assertEqual(client.reconnects["fis"], 1)
+            init = client.control("fis", dict(operation="initialize", task="fake", observation=[0.0], seed=1, epoch=7))
+            result, _ = run_episode(client, "m", dict(mode="fis", s_min=1, window="adaptive"), toy_step, [0.0], 0,
+                                    init["actions"], 40, "fake", epoch=7)
+            self.assertFalse(result["connection_lost"])
+            self.assertGreater(result["adopted"], 5)
+        finally:
+            client.close()
+
+    def test_no_catch_up_ticks_after_an_overrun(self):
+        client = QuicRtcClient("127.0.0.1", self.server.port, ["seq"])
+        try:
+            client.control("seq", dict(operation="select_task", task="fake"))
+            init = client.control("seq", dict(operation="initialize", task="fake", observation=[0.0], seed=1, epoch=3))
+
+            def slow_step(state, action):
+                if state == 5:
+                    time.sleep(0.08)          # one 80 ms hiccup of the control loop
+                return [0.0], state + 1, False, False
+
+            started = time.perf_counter()
+            result, _ = run_episode(client, "m", dict(mode="seq", s_min=1), slow_step, [0.0], 0, init["actions"],
+                                    30, "fake", epoch=3)
+            elapsed = time.perf_counter() - started
+            self.assertEqual(result["overrun_ticks"], 1)
+            # 29 paced ticks after the hiccup's 80 ms; catching up would finish in ~0.6 s
+            self.assertGreater(elapsed, 0.64)
+        finally:
+            client.close()
+
+
 class SpikyLink:
     """15 ms each way; every 20th datagram in each direction is lost."""
 
