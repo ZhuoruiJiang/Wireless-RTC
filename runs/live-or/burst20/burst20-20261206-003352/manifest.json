@@ -1,0 +1,39 @@
+{
+  "kind": "live_seq_or",
+  "created_utc": "20261206-003352",
+  "args": {
+    "host": "45.56.67.233",
+    "port": 8766,
+    "transport": "tcp",
+    "condition": "burst20",
+    "tasks": [
+      "hard_lunar_lander"
+    ],
+    "trials": 14,
+    "first_trial": 16,
+    "methods": [
+      "seq",
+      "or"
+    ],
+    "s_min": 1,
+    "control_ms": 20.0,
+    "seed": 1000,
+    "output_root": "runs/live-or",
+    "wifi": true
+  },
+  "transport": "one TCP connection (OR = single ordered stream); server: single inference slot, busy-reject, no queue",
+  "adoption": "newest unexpired reply",
+  "predictor": "rolling median of last 20 round trips, initial 60 ms",
+  "pairing": "each trial runs every method from the same seed; order alternates by trial",
+  "status": "completed",
+  "totals": {
+    "seq": {
+      "successes": 14,
+      "episodes": 14
+    },
+    "or": {
+      "successes": 13,
+      "episodes": 14
+    }
+  }
+}
