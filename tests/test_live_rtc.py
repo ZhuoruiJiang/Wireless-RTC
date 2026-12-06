@@ -293,5 +293,43 @@ class EmulatedLinkTest(unittest.TestCase):
         self.assertGreater(emulator.counts["down_dropped"], 0)
 
 
+class LossyDelay:
+    """15 ms each way, 5 % of datagrams lost (deterministic)."""
+
+    def __init__(self):
+        import random
+        self.rng = random.Random(7)
+
+    def fate(self, direction, t_ms):
+        return None if self.rng.random() < 0.05 else 15.0
+
+
+class BackpressureTest(unittest.TestCase):
+    def test_lossy_link_holds_requests_instead_of_cancelling_uploads(self):
+        # Loss shrinks QUIC's congestion window, so uploads queue at the sender: backpressure
+        # waits for the link instead of piling up (or cancelling) half-sent requests.
+        from wireless_rtc.isr.live_rtc import TraceEmulator
+        server = LoopbackServer(FakeRegistry(), TraceEmulator(LossyDelay()))
+        client = QuicRtcClient("127.0.0.1", server.port, ["fis"])
+        big = [0.123456] * 1200                              # ~10 KB per request
+        spec = dict(mode="fis", s_min=1, window="adaptive", adopt="compatible", server_prefix=True,
+                    early_backup=True, cancel_rule="none", backpressure=True)
+        try:
+            client.control("fis", dict(operation="select_task", task="fake"))
+            epoch = client.next_rid()
+            init = client.control("fis", dict(operation="initialize", task="fake", observation=[0.0], seed=1,
+                                               epoch=epoch))
+            result, records = run_episode(client, "m", spec, lambda s, a: (big, s + 1, False, False), big, 0,
+                                          init["actions"], 200, "fake", epoch=epoch)
+            seen = client.control("fis", dict(operation="request_log", since=0))
+        finally:
+            client.close()
+        self.assertGreater(result["held"], 0, result)
+        self.assertFalse(any(str(r["outcome"]).startswith("cancelled:upload") for r in records))
+        self.assertGreater(result["adopted"], 20, result)
+        self.assertTrue(any(r.get("upload_acked_ms") for r in records))
+        self.assertGreaterEqual(seen["total"], result["requests"] - 2)
+
+
 if __name__ == "__main__":
     unittest.main()

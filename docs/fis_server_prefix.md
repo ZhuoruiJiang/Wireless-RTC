@@ -30,6 +30,7 @@ Four parts; the first two are the transport, the last two make pipelining usable
 | Freshness-first streams (FIS) | One QUIC stream per request; superseded or expired requests are cancelled (RESET_STREAM / STOP_SENDING); the server has one inference slot, rejects with BUSY when busy and skips requests older than the newest it served. Stale data is never retransmitted or queued. | `isr/logic.py`, `isr/live_quic.py` (teammate) |
 | Adaptive window | Send the newest observation every tick while fewer than W requests are outstanding. W starts at 2, +1 every 10 ticks without a give-up, halved on a give-up (no reply after H ticks), within [1, 8]. | `AdaptiveWindow` |
 | **Server-held prefix** | The server guides each new chunk on the newest chunk *it* produced, shifted to the request's observation tick, instead of on the chunk the robot was executing when it sent the request. The reply says which chunk its prefix continues (`prefix_tick`). | `RtcServerProtocol._request`; `sim_run.run_episode(server_prefix=True)` |
+| Backpressure, no upload cancellation | While an earlier upload still has data waiting in the QUIC send buffer (the congestion window cannot carry it), the client skips the tick and sends the newest observation once the buffer has drained. Uploads that have left are never cancelled for being slow; only superseded and expired requests are. | `run_episode(..., backpressure=True)`, `cancel_rule="none"` (`ClientBook.sent`) |
 | Compatible adoption + early backup | The robot switches at once to a reply whose prefix continues the chunk it is executing. Other replies are kept as a backup (newest wins), used when the runway is at most the predicted delay + 1 ticks. | `run_episode` (both files), `adopt="compatible"`, `early_backup` |
 
 ### Why the server-held prefix is needed
@@ -53,6 +54,20 @@ the robot switches every tick without jumps, and the executed observation age is
 at the round-trip floor (96 % at 3 ticks, vs 3/4/5 evenly for serial). When a reply is
 lost the next ones are incompatible; the robot keeps executing and falls back to the
 newest backup before the buffer runs out.
+
+### Why backpressure instead of cancelling slow uploads
+
+The first live runs used the original rule 3.2: cancel an older upload not acknowledged
+within one probe timeout. Under 3 % random loss (netem, live) it cancelled 56-57 % of
+FIS_sp requests in two independent sessions (teammate's server and ours), and FIS_sp fell
+below serial (21-23 % vs 44-60 %). An upload that has left the client is in the network;
+cancelling it frees nothing, and under random loss most "slow" uploads only wait for one
+retransmission. When loss shrinks QUIC's congestion window, requests sent every tick also
+share it round-robin, so none finishes. Backpressure keeps the uplink to one fresh upload at
+a time instead. Simulated 3 % loss (60 episodes): catcher 29 vs 12 for serial (p = 0.002)
+with backpressure, 12 with the old rule; mjc_walker 15 vs 2 (p = 0.002), 6 with the old rule.
+Limit: backpressure sees only what QUIC holds back. A bottleneck that queues without
+dropping (bufferbloat) is invisible to it; the adaptive window (give-ups) covers that case.
 
 ### Why it helps under short outages
 

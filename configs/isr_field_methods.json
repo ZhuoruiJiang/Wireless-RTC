@@ -57,7 +57,9 @@
       "window": "adaptive",
       "adopt": "compatible",
       "server_prefix": true,
-      "early_backup": true
+      "early_backup": true,
+      "cancel_rule": "none",
+      "backpressure": true
     }
   }
 }

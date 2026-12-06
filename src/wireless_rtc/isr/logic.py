@@ -16,9 +16,10 @@ from dataclasses import dataclass, field
 MODES = ("seq", "or", "is", "fis")   # seq: one request in flight, shared stream (scheduling in the caller)
 
 # QUIC application error codes used for RESET_STREAM / STOP_SENDING
-SUPERSEDED, EXPIRED, STALE_AT_SERVER, UPLOAD_STUCK = 0x1, 0x2, 0x3, 0x4
+SUPERSEDED, EXPIRED, STALE_AT_SERVER, UPLOAD_STUCK, UPLOAD_QUEUED = 0x1, 0x2, 0x3, 0x4, 0x5
 REASONS = {SUPERSEDED: "superseded", EXPIRED: "expired", STALE_AT_SERVER: "stale_at_server",
-           UPLOAD_STUCK: "upload_stuck"}
+           UPLOAD_STUCK: "upload_stuck", UPLOAD_QUEUED: "upload_queued"}
+CONGESTION = ("upload_stuck", "upload_queued")   # cancellations that signal a link below the send rate
 
 
 @dataclass
@@ -61,20 +62,33 @@ class ClientBook:
     def live(self):
         return [r for r in self.requests.values() if r.state == "live"]
 
-    def sent(self, request_id, tick, now_ms, stream_id=None, upload_deadline_ms=None):
+    def sent(self, request_id, tick, now_ms, stream_id=None, upload_deadline_ms=None, unsent=None):
         """Register a new request. Returns cancellations of older stuck uploads (rule 3.2).
 
         upload_deadline_ms: how long an upload may stay unacknowledged before it counts
         as stuck. Transports pass their probe timeout (smoothed RTT + 4 RTT variance +
         peer max ACK delay); the floor is self.upload_deadline_ms. A fixed 40 ms is too
         tight on a 30 ms RTT path: the ACK of a request's last packet normally arrives
-        with the reply, after RTT + inference time."""
+        with the reply, after RTT + inference time.
+
+        unsent: None (legacy rule 3.2: cancel an older upload unacknowledged after the
+        deadline), or the ids of requests part of whose upload has not even left the
+        sender (still in the transport's send buffer). With it, only those are cancelled:
+        freshness first at the bottleneck (round-robin over streams would otherwise
+        share it among old and new uploads). An upload that has left but is not yet
+        acknowledged is in the network; cancelling it frees nothing and, under random
+        loss, discards requests that only wait for one retransmission (live loss3 runs:
+        56 % of requests cancelled this way). Hopeless requests still expire (rule 3.3)."""
         out = []
         deadline = max(self.upload_deadline_ms, upload_deadline_ms or 0.0)
         if self.cancels:
             for r in self.live():
-                if (r.tick < tick and not r.upload_acked
-                        and now_ms - r.sent_ms >= deadline):
+                if r.tick >= tick or r.upload_acked:
+                    continue
+                if unsent is not None:
+                    if r.request_id in unsent:
+                        out.append(self._cancel(r, UPLOAD_QUEUED, upload_open=True))
+                elif now_ms - r.sent_ms >= deadline:
                     out.append(self._cancel(r, UPLOAD_STUCK, upload_open=True))
         self.requests[request_id] = Request(request_id, tick, now_ms, stream_id)
         return out

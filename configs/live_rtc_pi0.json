@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "label": "LIVE K-pi0: Kinetix timed like a pi0-scale robot (1 s chunks: 125 ms ticks, 90 ms inference, 60 KB uploads); serial vs FIS_sp",
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander",
+    "mjc_walker"
+  ],
+  "seed": 42,
+  "episodes_per_task": 15,
+  "control_ms": 125,
+  "pad_bytes": 60000,
+  "min_infer_ms": 90,
+  "methods": {
+    "seq_s1": {
+      "mode": "seq",
+      "s_min": 1
+    },
+    "fis_sp": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "cancel_rule": "none",
+      "backpressure": true
+    }
+  }
+}

@@ -85,8 +85,16 @@ class SimEndpoints:
             sid = self.shared_stream
         else:
             sid = quic.get_next_available_stream_id()
+        from wireless_rtc.isr.live_quic import _upload_unsent
+        # cancel_rule: "legacy" = cancel an older upload unacknowledged after a PTO (rule 3.2);
+        #   "queued" = cancel an older upload part of which has not left the sender;
+        #   "none" = no upload cancellation (expiry after H ticks still applies)
+        rule = getattr(self, "cancel_rule", "legacy")
+        unsent = None if rule == "legacy" else [] if rule == "none" else [
+            r.request_id for r in self.book.live() if not self.shared and r.stream_id is not None
+            and _upload_unsent(quic, r.stream_id)]
         self._apply(self.book.sent(request_id, tick, now, stream_id=sid,
-                                   upload_deadline_ms=self.sim.probe_timeout_ms()))
+                                   upload_deadline_ms=self.sim.probe_timeout_ms(), unsent=unsent))
         self.stream_of[request_id] = sid
         self.rid_of_stream.setdefault(sid, request_id)
         self.request_payload[request_id] = payload

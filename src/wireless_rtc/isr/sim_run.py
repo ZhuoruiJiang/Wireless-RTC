@@ -73,7 +73,8 @@ class Predictor:
 def run_episode(link, method, policy, step, observation, state, initial_actions, start_ms, max_steps,
                 control_ms=20.0, service_ms=10.0, s_min=4, predictor_spec=None, action_ranges=None,
                 loss_timeout_ticks=None, warmup_ms=0.0, adopt="compatible", window=None,
-                server_prefix=False, hold=0, early_backup=False):
+                server_prefix=False, hold=0, early_backup=False, request_bytes=REQUEST_BYTES,
+                cancel_rule="legacy", backpressure=False):
     """One episode. policy(observation, previous, d, end, tick) -> chunk; step(state, action) ->
     (observation, state, success, done). Returns a result dict.
 
@@ -104,6 +105,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
     # outstanding) or "adaptive" (same rule as isr.live_rtc.AdaptiveWindow: start 2,
     # +1 every 10 ticks without a give-up, halve on a give-up, within [1, 8]).
     from wireless_rtc.isr.live_rtc import AdaptiveWindow
+    from wireless_rtc.isr.logic import CONGESTION
     adaptive = AdaptiveWindow() if window == "adaptive" else None
     given_up = set()
     mode = method
@@ -116,7 +118,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
                      candidate=None, adopted_at=0)                                 # compatible reply waiting for `hold`
     server_last = [None]                                             # (chunk, observation tick) newest served
     counts = dict(switches=0, backup_switches=0, inconsistent=0, expired_on_arrival=0,
-                  mismatched_switches=0, seq_timeouts=0, stale_prefix=0, older_than_executing=0)
+                  mismatched_switches=0, seq_timeouts=0, stale_prefix=0, older_than_executing=0, held=0)
     d_errors = []
 
     def switch(chunk, sent, d, rid, outcome):
@@ -207,6 +209,8 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
     ep = SimEndpoints(link, mode, infer=infer, on_reply=on_reply, service_ms=service_ms, horizon=horizon,
                       start_ms=start_ms - warm_ticks * control_ms, control_ms=control_ms)
     ep.keep_superseded_replies = server_prefix   # the next chunk continues the older reply
+    ep.cancel_rule = cancel_rule                  # see SimEndpoints.send
+    from wireless_rtc.isr.live_quic import _upload_unsent
     predictor = Predictor(**(predictor_spec or {}))
     age_hist = [0] * (horizon + 1)      # index = observation age at execution; last = stall
     jumps = []
@@ -259,10 +263,22 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
                         given_up.add(r.request_id)
                         if adaptive is not None and tick >= 0:
                             adaptive.give_up()
+                    elif (f and not f.get("warmup") and r.request_id not in given_up and r.state == "cancelled"
+                          and r.reason in CONGESTION):   # same congestion signal as live_rtc
+                        given_up.add(r.request_id)
+                        if adaptive is not None and tick >= 0:
+                            adaptive.give_up()
                 if adaptive is not None:
                     adaptive.update(tick)
                 limit = adaptive.window if adaptive is not None else int(window)
                 send = send and len(outstanding) < limit
+                if send and backpressure and any(
+                        r.stream_id is not None and not flights[r.request_id].get("warmup")
+                        and _upload_unsent(ep.sim.client(), r.stream_id) for r in ep.book.live()):
+                    # an earlier upload has not left yet: the path is slower than our rate;
+                    # send the newest observation when it has, instead of queueing behind it
+                    send = False
+                    counts["held"] += 1
         if tick == 0:                          # episode starts: statistics from here on
             base_counts, base_transport = dict(ep.counts), ep.transport_stats()
             stats_started[0] = True
@@ -270,7 +286,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             rid += 1
             flights[rid] = dict(sent=tick, base=None, d=0, warmup=True)
             predictor.sent(rid)
-            ep.send(rid, tick, None, REQUEST_BYTES)
+            ep.send(rid, tick, None, request_bytes)
             last_sent = tick
         elif send:
             raw_d = predictor.steps(ep.book, t, control_ms)
@@ -280,7 +296,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             episode_requests += 1
             flights[rid] = dict(sent=tick, base=origin, d=d)
             predictor.sent(rid)
-            ep.send(rid, tick, (observation, previous, d, runway, tick, rid, raw_d), REQUEST_BYTES)
+            ep.send(rid, tick, (observation, previous, d, runway, tick, rid, raw_d), request_bytes)
             last_sent = tick
         if tick < 0:
             tick += 1
@@ -686,7 +702,10 @@ def run(config, config_path, output):
                                              action_ranges=action_ranges, warmup_ms=warmup_ms,
                                              adopt=spec.get("adopt", "compatible"), window=spec.get("window"),
                                              server_prefix=spec.get("server_prefix", False),
-                                             hold=spec.get("hold", 0), early_backup=spec.get("early_backup", False))
+                                             hold=spec.get("hold", 0), early_backup=spec.get("early_backup", False),
+                                             request_bytes=int(config.get("request_bytes", REQUEST_BYTES)),
+                                             cancel_rule=spec.get("cancel_rule", "legacy"),
+                                             backpressure=spec.get("backpressure", False))
                         replies = result.pop("replies")
                         append_replies(output / "replies.csv", (trace_name, method, task), episode, replies)
                         reply_stats.add((trace_name, method, task), replies)

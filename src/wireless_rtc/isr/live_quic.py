@@ -81,6 +81,13 @@ def take_frames(buffer):
     return out
 
 
+def _upload_unsent(quic, stream_id):
+    """True while part of what we wrote on the stream has never been transmitted
+    (still waiting in aioquic's send buffer). aioquic internals (pinned 1.9.2)."""
+    stream = quic._streams.get(stream_id)
+    return stream is not None and stream.sender.highest_offset < stream.sender._buffer_stop
+
+
 def _sender_finished(quic, stream_id):
     """True once everything we sent on the stream (with FIN) is acknowledged.
     Uses aioquic internals (pinned 1.9.2); a discarded stream counts as finished."""

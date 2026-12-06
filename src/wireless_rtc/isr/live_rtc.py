@@ -48,8 +48,8 @@ from aioquic.quic.events import (ConnectionTerminated, ProtocolNegotiated, StopS
                                  StreamDataReceived, StreamReset)
 
 from wireless_rtc.client.schedule import delay_steps
-from wireless_rtc.isr.logic import ClientBook, ServerBook, REASONS, STALE_AT_SERVER, SUPERSEDED
-from wireless_rtc.isr.live_quic import _sender_finished, run_precise, self_signed
+from wireless_rtc.isr.logic import CONGESTION, ClientBook, ServerBook, REASONS, STALE_AT_SERVER, SUPERSEDED
+from wireless_rtc.isr.live_quic import _sender_finished, _upload_unsent, run_precise, self_signed
 from wireless_rtc.network.packet_trace import Clock
 
 # Wall-clock ns that advance with perf_counter: WALL.now() on Windows / Python 3.11
@@ -93,6 +93,8 @@ class RtcServerProtocol(QuicConnectionProtocol):
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="policy")
     keys = {}                                      # task -> per-episode inference key (jax)
     datagram_log = None                            # DatagramLog of every datagram (set by serve_rtc)
+    min_infer_ms = 0.0                             # K-pi0: inference padded to at least this
+    request_log = []                               # every request received, all connections (diagnostics)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -162,7 +164,7 @@ class RtcServerProtocol(QuicConnectionProtocol):
         def work():
             op = obj.get("operation")
             if op == "describe":
-                return self.registry.describe()
+                return dict(self.registry.describe(), min_infer_ms=self.min_infer_ms)
             if op == "select_task":
                 return self.registry.select_task(obj["task"])
             if op == "initialize":
@@ -172,6 +174,10 @@ class RtcServerProtocol(QuicConnectionProtocol):
                     jax = backend.jax
                     self.keys[obj["task"]] = jax.random.fold_in(jax.random.key(obj["seed"]), 2)
                 return result
+            if op == "request_log":      # diagnostics: requests as the server saw them
+                since = obj.get("since", 0)
+                return dict(total=len(self.request_log),
+                            records=self.request_log[since:since + obj.get("limit", 2000)])
             if op == "datagram_log":     # since < 0: only the current length
                 log, since = self.datagram_log, obj.get("since", -1)
                 if since < 0:
@@ -192,13 +198,18 @@ class RtcServerProtocol(QuicConnectionProtocol):
     def _request(self, stream_id, rid, tick, obj, recv_ns):
         self.stream_of[rid] = stream_id
         self.rid_of_stream.setdefault(stream_id, rid)
+        entry = dict(mode=self.mode, epoch=obj.get("epoch"), request_id=rid, tick=tick, recv_ns=recv_ns,
+                     decision=None, infer_start_ns=None, infer_end_ns=None, reply_sent=None)
+        self.request_log.append(entry)     # every request that reached the server (diagnostics)
         if obj.get("epoch") != getattr(self, "epoch", None):
             # A late request from an earlier episode (ticks restart every episode):
             # it must not reach the fresh book, where it would make new ticks look stale.
+            entry["decision"] = "other_epoch"
             self._reset(stream_id, STALE_AT_SERVER)
             return
         book, epoch = self.book, getattr(self, "epoch", None)
         decision = book.arrived(tick)
+        entry["decision"] = decision
         if decision == "stale":
             self._reset(stream_id, STALE_AT_SERVER)
             return
@@ -229,11 +240,17 @@ class RtcServerProtocol(QuicConnectionProtocol):
             if backend is not None and key is not None:
                 backend.rng = backend.jax.random.fold_in(key, tick)
             start = time.perf_counter()
+            entry["infer_start_ns"] = WALL.now()
             result = self.registry.infer(obj)
-            return result, (time.perf_counter() - start) * 1000
+            compute_ms = (time.perf_counter() - start) * 1000
+            # K-pi0: pad inference to a pi0-scale compute time (docs/experiment_plan.md 1)
+            if self.min_infer_ms and compute_ms < self.min_infer_ms:
+                time.sleep((self.min_infer_ms - compute_ms) / 1000)
+            return dict(result, compute_ms=compute_ms), (time.perf_counter() - start) * 1000
 
         def done(fut):
             # `book`: the episode's book at arrival (a new episode may have started since)
+            entry["infer_end_ns"] = WALL.now()
             current_episode = epoch == getattr(self, "epoch", None)
             for other in list(book.sending):
                 if _sender_finished(self._quic, self.stream_of.get(other, -1)):
@@ -245,11 +262,14 @@ class RtcServerProtocol(QuicConnectionProtocol):
                 for other in superseded:
                     self._reset(self.stream_of.get(other, -1), SUPERSEDED)
             if stream_id in self.dead or not current_episode:
+                entry["reply_sent"] = False       # cancelled by the client, or an old episode
                 book.reply_delivered(rid)
                 return
+            entry["reply_sent"] = True
             try:
                 result, infer_ms = fut.result()
-                reply = dict(actions=result["actions"], inference_ms=infer_ms, server_recv_ns=recv_ns,
+                reply = dict(actions=result["actions"], inference_ms=infer_ms, compute_ms=result.get("compute_ms"),
+                             server_recv_ns=recv_ns,
                              server_reply_ns=WALL.now(), prefix_tick=prefix_tick,
                              predicted_steps=obj.get("predicted_steps"))
                 self.last_chunk = (result["actions"], tick)
@@ -269,7 +289,7 @@ class _EmulatedTransport:
         self.real, self.emulator = real, emulator
 
     def sendto(self, data, addr=None):
-        self.emulator.schedule("down", lambda: self.real.sendto(data, addr))
+        self.emulator.schedule("down", lambda: self.real.sendto(data, addr), len(data))
 
     def __getattr__(self, name):
         return getattr(self.real, name)
@@ -284,23 +304,37 @@ class TraceEmulator:
     link: an object with fate(direction, t_ms) -> delay ms or None (isr.trace_link.TraceLink,
     optionally wrapped by sim_run.make_link for added loss)."""
 
-    def __init__(self, link, offset_ms=0.0):
+    def __init__(self, link, offset_ms=0.0, rate_kbps=None, max_queue_ms=200.0):
         self.link, self.offset_ms = link, offset_ms
         self.t0 = time.perf_counter()
         self.counts = defaultdict(int)
+        # Optional bottleneck per direction (drop-tail queue): the recorded traces have
+        # no bandwidth, so a sender faster than the path is otherwise never limited.
+        self.rate_kbps, self.max_queue_ms = rate_kbps, max_queue_ms
+        self.free_at = {"up": 0.0, "down": 0.0}
 
-    def schedule(self, direction, deliver):
-        t_ms = (time.perf_counter() - self.t0) * 1000 + self.offset_ms
-        delay = self.link.fate(direction, t_ms)
+    def schedule(self, direction, deliver, size=0):
+        now = time.perf_counter()
+        t_ms = (now - self.t0) * 1000 + self.offset_ms
         self.counts[f"{direction}_sent"] += 1
+        queue_s = 0.0
+        if self.rate_kbps:
+            start = max(now, self.free_at[direction])
+            if (start - now) * 1000 > self.max_queue_ms:
+                self.counts[f"{direction}_queue_dropped"] += 1
+                return
+            self.free_at[direction] = start + size * 8 / (self.rate_kbps * 1000)
+            queue_s = self.free_at[direction] - now
+        delay = self.link.fate(direction, t_ms)
         if delay is None:
             self.counts[f"{direction}_dropped"] += 1
             return
-        asyncio.get_running_loop().call_later(delay / 1000, deliver)
+        asyncio.get_running_loop().call_later(queue_s + delay / 1000, deliver)
 
     def wrap(self, server):
         real_received = server.datagram_received
-        server.datagram_received = lambda data, addr: self.schedule("up", lambda: real_received(data, addr))
+        server.datagram_received = lambda data, addr: self.schedule("up", lambda: real_received(data, addr),
+                                                                    len(data))
         server._transport = _EmulatedTransport(server._transport, self)
 
 
@@ -452,11 +486,11 @@ def write_packet_trace(client_records, server_records, out_dir, tail_s=2.0):
     return stats
 
 
-def make_emulator(trace, random_loss=0.0, burst=None, offset_s=0.0, seed=1, burst_ms=None):
+def make_emulator(trace, random_loss=0.0, burst=None, offset_s=0.0, seed=1, burst_ms=None, rate_kbps=None):
     from wireless_rtc.isr.sim_run import make_link
     from wireless_rtc.isr.trace_link import TraceLink
     link = make_link(TraceLink(trace), dict(random_loss=random_loss, burst=burst, burst_ms=burst_ms), seed)
-    return TraceEmulator(link, offset_s * 1000)
+    return TraceEmulator(link, offset_s * 1000, rate_kbps=rate_kbps)
 
 
 async def serve_rtc(host, port, registry, emulator=None):
@@ -496,6 +530,24 @@ class ActiveRegistry:
 # ============================================================================ client transport
 
 class _ClientProtocol(QuicConnectionProtocol):
+    def transmit(self):
+        super().transmit()
+        book = getattr(self, "book", None)
+        if book is not None and getattr(self, "mode", None) == "fis":
+            now_ms = time.perf_counter() * 1000
+            backlogged = False
+            for r in book.live():
+                if r.stream_id is None:
+                    continue
+                times = self.upload_times.setdefault(r.request_id, [None, None])   # [all sent, all acked]
+                if _upload_unsent(self._quic, r.stream_id):
+                    backlogged = True
+                elif times[0] is None:
+                    times[0] = now_ms
+                if times[1] is None and _sender_finished(self._quic, r.stream_id):
+                    times[1] = now_ms
+            self.backlogged = backlogged
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.buffers = defaultdict(bytearray)
@@ -504,6 +556,9 @@ class _ClientProtocol(QuicConnectionProtocol):
         self.shared_stream = None
         self.control_waiters = {}
         self.adopt_view = ("newest", 0)          # set by run_episode (another thread; tuple swap)
+        self.cancel_rule = "legacy"              # set per episode from the method spec (ClientBook.sent)
+        self.backlogged = False                  # an upload still has unsent data (updated on transmit)
+        self.upload_times = {}                   # request id -> [all data sent ms, all data acked ms]
         self.sent_base = {}
         self.newest_received = None
         self.terminated = threading.Event()
@@ -582,7 +637,14 @@ class _ClientProtocol(QuicConnectionProtocol):
                 self.shared_stream = self._quic.get_next_available_stream_id()
             sid, end = self.shared_stream, False
         now_ms = time.perf_counter() * 1000
-        self.apply(self.book.sent(rid, tick, now_ms, stream_id=sid, upload_deadline_ms=self.probe_timeout_ms()))
+        # cancel_rule: "legacy" = cancel an older upload unacknowledged after a PTO (rule 3.2);
+        #   "queued" = cancel an older upload part of which has not left the sender;
+        #   "none" = no upload cancellation (expiry after H ticks still applies)
+        rule = self.cancel_rule if self.mode == "fis" else "legacy"
+        unsent = None if rule == "legacy" else [] if rule == "none" else [
+            r.request_id for r in self.book.live() if r.stream_id is not None and _upload_unsent(self._quic, r.stream_id)]
+        self.apply(self.book.sent(rid, tick, now_ms, stream_id=sid, upload_deadline_ms=self.probe_timeout_ms(),
+                                  unsent=unsent))
         self.stream_of_rid[rid] = sid
         self.rid_of_stream.setdefault(sid, rid)
         self.sent_base[rid] = payload.get("base_tick") if isinstance(payload, dict) else None
@@ -756,7 +818,7 @@ WITHDRAWN = ("cancelled:superseded", "cancelled:stale_at_server", "server_reset:
              "server_reset:stale_at_server")
 
 
-def _predict_steps(records, order, now_ms, window=8, q=0.5, initial_ms=60.0):
+def _predict_steps(records, order, now_ms, window=8, q=0.5, initial_ms=60.0, control_ms=CONTROL_MS):
     """Censored rolling p50 (docs/isr_design.md 5.1): answered requests give their delay,
     unanswered ones their elapsed time as a lower bound; busy replies are skipped."""
     values = []
@@ -768,9 +830,9 @@ def _predict_steps(records, order, now_ms, window=8, q=0.5, initial_ms=60.0):
         if len(values) == window:
             break
     if not values:
-        return delay_steps(initial_ms, CONTROL_MS)
+        return delay_steps(initial_ms, control_ms)
     values.sort()
-    return delay_steps(values[min(len(values) - 1, int(q * len(values)))], CONTROL_MS)
+    return delay_steps(values[min(len(values) - 1, int(q * len(values)))], control_ms)
 
 
 def run_episode(client, method, spec, step, observation, state, initial_actions, max_steps, task,
@@ -783,10 +845,14 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
     window_spec = spec.get("window", 1)
     adaptive = AdaptiveWindow(**spec.get("adaptive", {})) if window_spec == "adaptive" else None
     adopt = spec.get("adopt", "newest")
+    control_ms = float(spec.get("control_ms") or CONTROL_MS)   # K-pi0: 125 ms per tick
+    pad_bytes = int(spec.get("pad_bytes") or 0)
     backup = None                        # (actions, observation tick, request id)
     client.reset_book(mode)
     proto = client.protocols[mode]
     proto.adopt_view = (adopt, 0)
+    proto.cancel_rule = spec.get("cancel_rule", "legacy")
+    backpressure = bool(spec.get("backpressure"))
     events = client.events[mode]
     while not events.empty():            # leftovers of the previous episode
         events.get_nowait()
@@ -847,7 +913,10 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
                     if backup is not None and backup[1] <= origin:
                         backup = None
             elif kind in ("cancelled", "server_reset"):
+                r.setdefault("cancel_ms", at_ms)
                 outstanding.discard(rid)
+                if kind == "cancelled" and obj in CONGESTION and adaptive is not None:
+                    adaptive.give_up()          # the path is slower than our send rate: shrink W
                 if r["outcome"] == "pending":
                     r["outcome"] = f"{kind}:{obj}"
         # 1b. executing chunk exhausted: fall back to the newest unexpired backup
@@ -855,7 +924,7 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
             backup = None
         need = horizon
         if backup is not None and spec.get("early_backup"):
-            need = horizon - 1 - _predict_steps(records, order, now_ms)
+            need = horizon - 1 - _predict_steps(records, order, now_ms, control_ms=control_ms)
         if backup is not None and tick - origin >= need and backup[1] > origin:
             chunk, origin = backup[0], backup[1]
             records[backup[2]].update(outcome="backup_adopted", adopted_tick=tick)
@@ -882,8 +951,10 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
         # 3. send the newest observation if the schedule allows it
         offset = tick - origin
         runway = max(0, horizon - offset)
-        if len(outstanding) < limit and tick >= last_sent + s_min and client.connected(mode):
-            raw_d = _predict_steps(records, order, now_ms)
+        held = backpressure and proto.backlogged and len(outstanding) < limit and tick >= last_sent + s_min
+        counts["held"] += held
+        if not held and len(outstanding) < limit and tick >= last_sent + s_min and client.connected(mode):
+            raw_d = _predict_steps(records, order, now_ms, control_ms=control_ms)
             d = min(raw_d, runway)
             previous = list(chunk[offset:]) + [zero] * (horizon - runway) if runway else [zero] * horizon
             rid = client.next_rid()
@@ -891,6 +962,8 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
                            overlap_steps=runway, observation_tick=tick, method="wireless_rtc",
                            base_tick=origin, server_prefix=bool(spec.get("server_prefix")),
                            predicted_steps_raw=raw_d, epoch=epoch)
+            if pad_bytes:            # K-pi0: image-sized uploads
+                payload["pad"] = "x" * pad_bytes
             records[rid] = dict(request_id=rid, tick=tick, sent_ms=now_ms, base=origin, d=d, reply_ms=None,
                                 outcome="pending", adopted_tick=None, inference_ms=None,
                                 server_recv_ns=None, server_reply_ns=None, wall_ns=WALL.now(),
@@ -912,7 +985,7 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
         observation, state, success, done = step(state, action)
         solved = solved or success
         previous_action, previous_empty, previous_origin = action, empty, origin
-        overran = (time.perf_counter() - boundary) * 1000 > CONTROL_MS
+        overran = (time.perf_counter() - boundary) * 1000 > control_ms
         counts["overrun_ticks"] += overran
         tick += 1
         if done:
@@ -922,13 +995,17 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
             # physics time and shrink network delay in tick units): start the next tick now.
             boundary = time.perf_counter()
         else:
-            boundary += CONTROL_MS / 1000
+            boundary += control_ms / 1000
             if sleep:
                 while (wait := boundary - time.perf_counter()) > 0:
                     time.sleep(wait)
+    for rid, r in records.items():         # upload timing seen by the transport (fis)
+        times = proto.upload_times.get(rid)
+        if times:
+            r.update(upload_sent_ms=times[0], upload_acked_ms=times[1])
     executed = sum(age_hist[:-1])
     longest = streak = 0
-    result = dict(method=method, success=bool(solved), steps=tick, stall_ticks=age_hist[horizon],
+    result = dict(method=method, success=bool(solved), steps=tick, stall_ticks=age_hist[horizon], control_ms=control_ms,
                   connection_lost=not client.connected(mode),
                   age_hist=json.dumps(age_hist),
                   exec_age_mean_ticks=(sum(i * n for i, n in enumerate(age_hist[:-1])) / executed) if executed else None,
@@ -941,7 +1018,8 @@ def run_episode(client, method, spec, step, observation, state, initial_actions,
 
 
 REQUEST_FIELDS = ["task", "episode", "method", "request_id", "tick", "wall_ns", "sent_ms", "reply_ms", "latency_ms",
-                  "outcome", "adopted_tick", "base", "d", "window", "inference_ms", "server_recv_ns", "server_reply_ns"]
+                  "outcome", "adopted_tick", "base", "d", "window", "inference_ms", "server_recv_ns", "server_reply_ns",
+                  "upload_sent_ms", "upload_acked_ms", "cancel_ms"]
 
 
 def run_session(server, port, config, output, telemetry_interface=None, wifi=True, notes=""):
@@ -961,14 +1039,20 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
     client = QuicRtcClient(server, port, modes)
     sampler = WifiSampler(output / "wifi.csv", telemetry_interface, 1000) if wifi else None
     episodes_rows = []
-    log_start = None
+    log_start = request_log_start = None
     try:
         with (sampler if sampler is not None else nullcontext()), \
                 (output / "requests.csv").open("w", newline="", encoding="utf-8") as rf:
             rw = csv.DictWriter(rf, fieldnames=REQUEST_FIELDS, extrasaction="ignore")
             rw.writeheader()
             manifest["server_describe"] = client.control(modes[0], dict(operation="describe"))
+            want = float(config.get("min_infer_ms", 0.0))
+            have = float(manifest["server_describe"].get("min_infer_ms", 0.0))
+            if abs(want - have) > 1e-6:
+                raise RuntimeError(f"config needs a server started with --min-infer-ms {want:g}; "
+                                   f"this server pads inference to {have:g} ms")
             log_start = client.control(modes[0], dict(operation="datagram_log", since=-1))["total"]
+            request_log_start = client.control(modes[0], dict(operation="request_log", since=10**12))["total"]
             save()
             for task in config["tasks"]:
                 sim = KinetixSimulator(TASKS[task], config["seed"])
@@ -1015,6 +1099,8 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
                             o, s, reward, done, info = sim.step(step_key, state, jnp.asarray(action))
                             return np.asarray(o).tolist(), s, bool(info.get("success", reward > 0)), bool(done)
 
+                        spec = dict(spec, control_ms=config.get("control_ms", CONTROL_MS),
+                                    pad_bytes=config.get("pad_bytes", 0))
                         result, records = run_episode(client, method, spec, step, np.asarray(obs).tolist(), state,
                                                       initial["actions"], int(sim.params.max_timesteps), task,
                                                       action_ranges=action_ranges, epoch=epoch)
@@ -1037,6 +1123,19 @@ def run_session(server, port, config, output, telemetry_interface=None, wifi=Tru
     finally:
         manifest["summary"] = summarize(episodes_rows)
         save()                # before the trace fetch, which a second Ctrl+C may abort
+        if request_log_start is not None and client.connected(modes[0]):
+            try:      # diagnostics: every request as the server saw it
+                rows, index = [], request_log_start
+                while True:
+                    page = client.control(modes[0], dict(operation="request_log", since=index), timeout=60)
+                    rows.extend(page["records"])
+                    index += len(page["records"])
+                    if not page["records"] or index >= page["total"]:
+                        break
+                _write(output / "server_requests.csv", rows)
+                manifest["server_requests"] = len(rows)
+            except BaseException as exc:
+                manifest["server_requests"] = f"{type(exc).__name__}: {exc}"
         if log_start is not None and client.connected(modes[0]):
             try:      # packet trace of the session's own traffic (isr.trace_link format)
                 manifest["packet_trace"] = fetch_packet_trace(client, modes[0], log_start, output / "packet_trace")
@@ -1082,7 +1181,8 @@ def summarize(rows):
         ticks = sum(r["steps"] for r in items)
         out[m] = dict(episodes=len(items), success_pct=100 * sum(r["success"] for r in items) / max(1, len(items)),
                       stall_pct=100 * sum(r["stall_ticks"] for r in items) / max(1, ticks),
-                      requests_per_s=sum(r.get("requests", 0) for r in items) / max(1e-9, ticks * CONTROL_MS / 1000),
+                      requests_per_s=sum(r.get("requests", 0) for r in items)
+                      / max(1e-9, sum(r["steps"] * float(r.get("control_ms") or CONTROL_MS) for r in items) / 1000),
                       # control-loop overruns stretch episode time and hide latency in tick units:
                       # compare across methods, and distrust a session where they differ
                       overrun_pct=100 * sum(r.get("overrun_ticks", 0) for r in items) / max(1, ticks),
@@ -1113,6 +1213,8 @@ def main(argv=None):
     s.add_argument("--host", default="0.0.0.0")
     s.add_argument("--port", type=int, default=4434)
     s.add_argument("--checkpoint-dir", default="checkpoints/24/policies")
+    s.add_argument("--min-infer-ms", type=float, default=0.0,
+                   help="Pad every inference to at least this long (K-pi0 configuration: 90)")
     s.add_argument("--emulate-trace", help="Desk testing only: a packet-trace phase_a folder; every datagram "
                    "is delayed or dropped as recorded (results are EMULATED, not live Wi-Fi)")
     s.add_argument("--emulate-loss", type=float, default=0.0, help="Extra random datagram loss on top of the trace")
@@ -1120,6 +1222,7 @@ def main(argv=None):
                    "prefer --emulate-burst-ms)")
     s.add_argument("--emulate-burst-ms", type=float, help="Mean outage length in ms of the extra loss (time-based)")
     s.add_argument("--emulate-offset-s", type=float, default=0.0, help="Start this far into the trace")
+    s.add_argument("--emulate-rate-kbps", type=float, help="Bottleneck rate per direction (drop-tail, 200 ms queue)")
     r = sub.add_parser("run", help="Interleaved live comparison over QUIC")
     r.add_argument("--server", required=True)
     r.add_argument("--port", type=int, default=4434)
@@ -1136,8 +1239,9 @@ def main(argv=None):
         from wireless_rtc.network.packet_trace import high_resolution_timers
         high_resolution_timers()
         emulator = (make_emulator(args.emulate_trace, args.emulate_loss, args.emulate_burst, args.emulate_offset_s,
-                                  burst_ms=args.emulate_burst_ms)
+                                  burst_ms=args.emulate_burst_ms, rate_kbps=args.emulate_rate_kbps)
                     if args.emulate_trace else None)
+        RtcServerProtocol.min_infer_ms = args.min_infer_ms
         run_precise(serve_rtc(args.host, args.port, ActiveRegistry(args.checkpoint_dir), emulator))
         return
     from wireless_rtc.network.packet_trace import high_resolution_timers

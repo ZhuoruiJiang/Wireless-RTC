@@ -131,8 +131,12 @@ class SimQuic:
                 self._flush(SERVER)
         else:
             self.t = max(self.t, timer_t)
-            # pass the timer's own value: it is due by definition
-            self.conns[timer_side].handle_timer(now=max(self.t, timer_t))
+            # Pass the timer's value plus 1 ns. With exactly the timer value, aioquic's
+            # time-threshold loss check (sent_time <= now - loss_delay, the timer being
+            # sent_time + loss_delay) can fail by one float ulp: nothing is declared lost,
+            # the timer is re-armed at the same instant and the simulation spins forever
+            # (seen under 3 % random loss). Real time always moves on, so live is unaffected.
+            self.conns[timer_side].handle_timer(now=max(self.t, timer_t) + 1e-9)
             self._drain(timer_side)
 
     def _drain(self, side):

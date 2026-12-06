@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "label": "SIMULATED: stuck-rule replacement check",
+  "base_dir": "..",
+  "conditions": {
+    "loss3": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+      "random_loss": 0.03
+    },
+    "burst100ms": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+      "random_loss": 0.03,
+      "burst_ms": 100
+    }
+  },
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander",
+    "mjc_walker"
+  ],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": "all",
+  "offset_stride_s": 15,
+  "warmup_s": 5,
+  "control_ms": 20,
+  "service_ms": 10,
+  "methods": {
+    "SEQ_s1": {
+      "mode": "seq",
+      "s_min": 1,
+      "adopt": "newest"
+    },
+    "FIS_sp_legacy": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "cancel_rule": "legacy"
+    },
+    "FIS_sp_none": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "cancel_rule": "none"
+    },
+    "FIS_sp_bp": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "cancel_rule": "none",
+      "backpressure": true
+    },
+    "FIS_sp_bp_legacy": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "cancel_rule": "legacy",
+      "backpressure": true
+    }
+  }
+}
