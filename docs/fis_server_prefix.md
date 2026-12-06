@@ -77,40 +77,37 @@ client must wait for its one request (and QUIC's backed-off retransmissions).
 
 ## 3. Simulated results
 
-Packet-trace simulator, real policies, 3 tasks, paired episodes (same seed, trace offset,
-environment and sampling keys for every method). Successes; p = paired McNemar vs SEQ_s1.
-Configuration `configs/isr_field_methods.json`; runs under
-`runs/final/isr-sim/fis-server-prefix/`.
+The simulator matches live runs without random loss and is too optimistic under loss
+(`docs/sim_alignment.md`), so simulated results are reported only without loss. The
+results to cite are in `docs/results_summary.md` (section 4): seven methods (RTC, SEQ, OR,
+OR_sp, FIS, FIS_compat, FIS_sp), 180 paired episodes per method and condition, on the
+strong Wi-Fi trace, the same trace with +15/+30/+45 ms each way, and a live dorm trace.
+Config `configs/isr_ablation_kstress.json`; runs `runs/final/isr-sim/ablation-kstress/`;
+tables `scripts/ablation_tables.py`.
 
-| Condition | Task | SEQ_s1 | FIS_aw | FIS_compat | **FIS_sp** | p (FIS_sp vs SEQ) |
-|---|---|---|---|---|---|---|
-| Good Wi-Fi trace (60) | catcher_v3 | 39 | 30 | 38 | **42** | 0.69 |
-| | hard_lunar_lander | 54 | 58 | 54 | **59** | 0.12 |
-| | mjc_walker | 34 | 25 | 36 | **52** | 0.002 |
-| Good trace + time-based outages (3 % of time, mean 100 ms) (60) | catcher_v3 | 26 | 22 | 29 | **31** | |
-| | hard_lunar_lander | 41 | 49 | 47 | **49** | |
-| | mjc_walker | 12 | 14 | 20 | **24** | |
-| Walking trace, outages capped at 200 ms (41) | catcher_v3 | 7 | 5 | 5 | **11** | |
-| | hard_lunar_lander | 11 | 15 | 13 | 14 | |
-| | mjc_walker | 3 | 2 | 2 | 2 | |
+Main simulated findings (paired McNemar):
 
-Pooled over the three tasks (paired McNemar, FIS_sp vs SEQ_s1): good trace 153 vs 127 of 180
-(p = 0.002); time-based outages 104 vs 79 of 180 (p = 0.0006), stall time 4-6 % vs 8-12 %;
-capped walking 27 vs 21 of 123 (p = 0.21). FIS_sp numbers are from the code after review
-fixes (d0ef059 and later); the fixes left the good-trace results unchanged.
+- FIS_sp vs SEQ on the strong trace: 86.7 % vs 72.8 % (+13.9 points, p = 0.001).
+- Serial collapses once the response time exceeds 4 ticks (80 ms): at +15 ms on this trace
+  (about 81 ms) SEQ is at 0 % and FIS_sp at 58.3 %. FIS_sp holds to about 7 ticks (140 ms).
+- Server-held prefix (FIS_sp vs FIS_compat): +27.8 points on the strong trace
+  (p = 3e-9), +26.7 at +15 ms, +13.3 at +30 ms. Compatible adoption alone does not help
+  (FIS_compat vs FIS about 0); naive pipelining is worse than serial on the strong trace
+  (OR vs SEQ -12.8, p = 0.013).
+- Without loss, independent streams and one shared stream give identical results (no
+  head-of-line blocking); their benefit appears under loss in live runs.
 
-- Desk test of the live code (loopback, real policies, emulated good trace + time-based
-  outages, 4 seeds per task): fis_sp 10/12 vs seq_s1 5/12, stall 1.5 % vs 10 %, inference
-  p50 10.8 ms. Emulated, not live Wi-Fi.
-- mjc_walker on the good trace, replicated with new seeds and trace offsets: FIS_sp 54/63
-  vs SEQ_s1 38/63 (22 vs 6 discordant, p = 0.004).
-- Stall time on the capped walking trace: SEQ_s1 38-46 %, FIS_sp 30-40 %. The trace still
-  has a median RTT of 83 ms, so all methods do poorly.
+Earlier exploratory simulations (before the alignment: 10 ms server time, no host
+processing, the old upload rule for some rows) are superseded and their runs are not kept
+in the repository. They motivated the design decisions below; do not cite their numbers.
+
 - A minimum hold of 3 ticks per chunk (`FIS_sp_h3`) conflicts with the server-held prefix
-  (the server assumes the newest reply is adopted) and hurts catcher; dropped.
-- Not valid, not reported: an earlier bursty-loss condition counted burst length in
-  datagrams (`BurstLossLink`, `burst`), so a method that sends more packets left each
-  outage sooner. Bursts are now defined in time (`TimeBurstLossLink`, `burst_ms`).
+  (the server assumes the newest reply is adopted) and hurt catcher; dropped.
+- A bursty-loss model that counted burst length in datagrams (`BurstLossLink`, `burst`)
+  favours methods that send more packets; bursts are now defined in time
+  (`TimeBurstLossLink`, `burst_ms`).
+- A desk test of the live code (loopback, emulated link) is a functional check only;
+  emulated performance did not match live runs.
 
 ## 4. Tools
 
