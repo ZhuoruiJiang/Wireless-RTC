@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "label": "LIVE remote RTC over QUIC: tuned serial baseline vs freshness-first + adaptive window with server-held prefix",
+  "tasks": ["catcher_v3", "hard_lunar_lander", "mjc_walker"],
+  "seed": 42,
+  "episodes_per_task": 25,
+  "methods": {
+    "seq_s1": {"mode": "seq", "s_min": 1},
+    "fis_sp": {"mode": "fis", "s_min": 1, "window": "adaptive", "adopt": "compatible",
+               "server_prefix": true, "early_backup": true}
+  }
+}

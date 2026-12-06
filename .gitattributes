@@ -24,3 +24,4 @@ runs/final/packet-trace/**/phase_*/*.csv filter=lfs diff=lfs merge=lfs -text
 *.sqlog.gz filter=lfs diff=lfs merge=lfs -text
 runs/final/isr-sim/**/episodes.csv filter=lfs diff=lfs merge=lfs -text
 runs/final/isr-sim/**/replies.csv filter=lfs diff=lfs merge=lfs -text
+runs/final/live-rtc/**/*.csv filter=lfs diff=lfs merge=lfs -text

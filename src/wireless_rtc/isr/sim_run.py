@@ -55,6 +55,12 @@ class Predictor:
             r = book.requests[rid]
             if r.state == "busy":
                 continue
+            # Requests the method itself withdrew (superseded by a newer reply, or skipped by
+            # the server as stale) say nothing about the network: without this, FIS's own
+            # cancellations would count as ever-growing lower bounds and inflate d.
+            if r.reply_ms is None and r.state in ("cancelled", "server_cancelled") \
+                    and r.reason in ("superseded", "stale_at_server"):
+                continue
             values.append((r.reply_ms if r.reply_ms is not None else now_ms) - r.sent_ms)
             if len(values) == self.window:
                 break
@@ -66,7 +72,8 @@ class Predictor:
 
 def run_episode(link, method, policy, step, observation, state, initial_actions, start_ms, max_steps,
                 control_ms=20.0, service_ms=10.0, s_min=4, predictor_spec=None, action_ranges=None,
-                loss_timeout_ticks=None, warmup_ms=0.0, adopt="compatible"):
+                loss_timeout_ticks=None, warmup_ms=0.0, adopt="compatible", window=None,
+                server_prefix=False, hold=0, early_backup=False):
     """One episode. policy(observation, previous, d, end, tick) -> chunk; step(state, action) ->
     (observation, state, success, done). Returns a result dict.
 
@@ -80,16 +87,34 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
     adopt: "compatible" (handoff rule: switch only to a reply whose guidance prefix
     was built on the executing chunk; keep others as a backup) or "newest" (switch to
     any unexpired reply newer than the executing chunk; a prefix built on another
-    chunk is counted as stale_prefix and its cost is included in the outcome)."""
+    chunk is counted as stale_prefix and its cost is included in the outcome).
+
+    Extensions (freshness without per-tick switching; "compatible" only):
+    server_prefix: the server guides each chunk on the newest chunk it produced itself
+      (shifted to the request's observation tick) when that is newer than the chunk the
+      robot was executing at send time; replies arriving in order are then compatible.
+    hold: a compatible reply is adopted only once the executing chunk has run `hold`
+      ticks since it was adopted (the newest such reply waits as a candidate), so each chunk executes past its
+      guided prefix instead of switching every tick.
+    early_backup: an incompatible backup is used once the runway is at most the predicted
+      delay + 1 ticks, not only when the executing chunk has run out."""
     if adopt not in ("compatible", "newest"):
         raise ValueError('adopt must be "compatible" or "newest"')
+    # window: None (send every s_min ticks), an int (also at most that many requests
+    # outstanding) or "adaptive" (same rule as isr.live_rtc.AdaptiveWindow: start 2,
+    # +1 every 10 ticks without a give-up, halve on a give-up, within [1, 8]).
+    from wireless_rtc.isr.live_rtc import AdaptiveWindow
+    adaptive = AdaptiveWindow() if window == "adaptive" else None
+    given_up = set()
     mode = method
     horizon, action_dim = len(initial_actions), len(initial_actions[0])
     zero = [0.] * action_dim
     loss_timeout_ticks = loss_timeout_ticks or 4 * horizon
     flights = {}
     current = dict(tick=0)
-    sim_state = dict(chunk=initial_actions, origin=0, backup=None)   # backup: (chunk, sent tick, d)
+    sim_state = dict(chunk=initial_actions, origin=0, backup=None,   # backup: (chunk, sent tick, d, rid)
+                     candidate=None, adopted_at=0)                                 # compatible reply waiting for `hold`
+    server_last = [None]                                             # (chunk, observation tick) newest served
     counts = dict(switches=0, backup_switches=0, inconsistent=0, expired_on_arrival=0,
                   mismatched_switches=0, seq_timeouts=0, stale_prefix=0, older_than_executing=0)
     d_errors = []
@@ -97,6 +122,15 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
     def switch(chunk, sent, d, rid, outcome):
         age = current["tick"] - sent
         sim_state["chunk"], sim_state["origin"] = chunk, sent
+        sim_state["adopted_at"] = current["tick"]
+        # replies held for the previous chunk: older ones are useless, newer ones now
+        # continue a chunk that is no longer executing (they become backups)
+        cand = sim_state["candidate"]
+        sim_state["candidate"] = None
+        if cand is not None and cand[1] > sent:
+            backup = sim_state["backup"]
+            if backup is None or cand[1] > backup[1]:
+                sim_state["backup"] = cand
         counts["mismatched_switches"] += age > d
         d_errors.append(age - d)
         flights[rid].update(outcome=outcome, adopted_tick=current["tick"])
@@ -133,6 +167,12 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             if backup is None or flight["sent"] > backup[1]:
                 sim_state["backup"] = (result, flight["sent"], flight["d"], rid)
             return False
+        if hold and current["tick"] - sim_state["adopted_at"] < hold:
+            cand = sim_state["candidate"]
+            if cand is None or flight["sent"] > cand[1]:
+                sim_state["candidate"] = (result, flight["sent"], flight["d"], rid)
+                flight["outcome"] = "candidate"
+            return False
         switch(result, flight["sent"], flight["d"], rid, "adopted")
         counts["switches"] += 1
         backup = sim_state["backup"]
@@ -149,8 +189,19 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             # advancing to tick 0 are already inside base_counts and must not be subtracted again.
             late_warmup[0] += stats_started[0]
             return None, REPLY_BYTES
-        obs, previous, d, end, tick = payload
-        return policy(obs, previous, d, end, tick), REPLY_BYTES
+        obs, previous, d, end, tick, request_id = payload
+        if server_prefix and server_last[0] is not None:
+            s_chunk, s_tick = server_last[0]
+            flight = flights[request_id]
+            if s_tick > flight["base"] and 0 < tick - s_tick < horizon:
+                offset_s = tick - s_tick
+                end = horizon - offset_s
+                previous = s_chunk[offset_s:] + [zero] * offset_s
+                d = min(d, end)
+                flight.update(base=s_tick, d=d)
+        chunk = policy(obs, previous, d, end, tick)
+        server_last[0] = (chunk, tick)
+        return chunk, REPLY_BYTES
 
     warm_ticks = int(round(warmup_ms / control_ms))
     ep = SimEndpoints(link, mode, infer=infer, on_reply=on_reply, service_ms=service_ms, horizon=horizon,
@@ -169,7 +220,20 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
         backup = sim_state["backup"]
         if backup is not None and tick - backup[1] >= horizon:
             sim_state["backup"] = backup = None
-        if backup is not None and tick - sim_state["origin"] >= horizon and backup[1] > sim_state["origin"]:
+        cand = sim_state["candidate"]
+        if cand is not None and tick - cand[1] >= horizon:
+            sim_state["candidate"] = cand = None
+        if cand is not None and tick - sim_state["adopted_at"] >= hold and cand[1] > sim_state["origin"]:
+            switch(cand[0], cand[1], cand[2], cand[3], "adopted")             # held long enough
+            counts["switches"] += 1
+            backup = sim_state["backup"]
+            if backup is not None and backup[1] <= cand[1]:
+                sim_state["backup"] = None
+        backup = sim_state["backup"]
+        need = horizon
+        if early_backup and backup is not None:
+            need = horizon - 1 - predictor.steps(ep.book, t, control_ms)
+        if backup is not None and tick - sim_state["origin"] >= need and backup[1] > sim_state["origin"]:
             switch(backup[0], backup[1], backup[2], backup[3], "backup_adopted")   # chunk exhausted: use the backup
             counts["backup_switches"] += 1
             sim_state["backup"] = None
@@ -184,6 +248,20 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             send = not ep.book.live() and tick >= last_sent + s_min
         else:
             send = tick >= last_sent + s_min
+            if window is not None:
+                outstanding = [r for r in ep.book.live() if not flights[r.request_id].get("warmup")
+                               and tick - flights[r.request_id]["sent"] < horizon]
+                for r in ep.book.requests.values():   # give-ups: unanswered for H ticks
+                    f = flights.get(r.request_id)
+                    if (f and not f.get("warmup") and r.request_id not in given_up and r.reply_ms is None
+                            and tick - f["sent"] >= horizon):
+                        given_up.add(r.request_id)
+                        if adaptive is not None and tick >= 0:
+                            adaptive.give_up()
+                if adaptive is not None:
+                    adaptive.update(tick)
+                limit = adaptive.window if adaptive is not None else int(window)
+                send = send and len(outstanding) < limit
         if tick == 0:                          # episode starts: statistics from here on
             base_counts, base_transport = dict(ep.counts), ep.transport_stats()
             stats_started[0] = True
@@ -201,7 +279,7 @@ def run_episode(link, method, policy, step, observation, state, initial_actions,
             episode_requests += 1
             flights[rid] = dict(sent=tick, base=origin, d=d)
             predictor.sent(rid)
-            ep.send(rid, tick, (observation, previous, d, runway, tick), REQUEST_BYTES)
+            ep.send(rid, tick, (observation, previous, d, runway, tick, rid), REQUEST_BYTES)
             last_sent = tick
         if tick < 0:
             tick += 1
@@ -350,7 +428,40 @@ class BurstLossLink:
         return None if (bad or delay is None) else delay
 
 
+class TimeBurstLossLink:
+    """A recorded trace plus bursty outages defined in TIME, not in datagrams: a
+    Gilbert chain over 5 ms slots per direction; in the bad state every datagram is lost.
+    mean_burst_ms is the mean outage length, `loss` the long-run fraction of time in
+    outage. Unlike BurstLossLink (bursts counted in datagrams, so a method that sends
+    more packets leaves an outage sooner in time), every method meets the same outages
+    at the same times: the chain is a function of the seed and the time only."""
+
+    SLOT_MS = 5.0
+
+    def __init__(self, link, loss, mean_burst_ms, seed):
+        import random
+        self.link = link
+        self.p_bg = min(1.0, self.SLOT_MS / mean_burst_ms)
+        self.p_gb = loss * self.p_bg / (1.0 - loss)
+        self.rng = {d: random.Random(hash_seed(seed, d)) for d in ("up", "down")}
+        self.states = {"up": [], "down": []}
+
+    def bad(self, direction, t_ms):
+        slot = max(0, int(t_ms // self.SLOT_MS))
+        states, rng = self.states[direction], self.rng[direction]
+        while len(states) <= slot:
+            prev = states[-1] if states else False
+            states.append((rng.random() >= self.p_bg) if prev else (rng.random() < self.p_gb))
+        return states[slot]
+
+    def fate(self, direction, t_ms):
+        delay = self.link.fate(direction, t_ms)
+        return None if (delay is None or self.bad(direction, t_ms)) else delay
+
+
 def make_link(trace_link, cond, seed):
+    if cond.get("burst_ms"):
+        return TimeBurstLossLink(trace_link, cond["random_loss"], cond["burst_ms"], seed)
     if cond.get("burst"):
         return BurstLossLink(trace_link, cond["random_loss"], cond["burst"], seed)
     if cond["random_loss"] > 0:
@@ -367,9 +478,12 @@ def conditions_of(config):
     """{name: {"trace": path, "random_loss": p}}; a plain "traces" map means no added loss."""
     if "conditions" in config:
         return {name: dict(trace=c["trace"], random_loss=c.get("random_loss", 0.0), methods=c.get("methods"),
-                           burst=c.get("burst"), extra_one_way_ms=c.get("extra_one_way_ms", 0.0))
+                           burst=c.get("burst"), burst_ms=c.get("burst_ms"),
+                           extra_one_way_ms=c.get("extra_one_way_ms", 0.0),
+                           max_outage_ms=c.get("max_outage_ms"))
                 for name, c in config["conditions"].items()}
-    return {name: dict(trace=path, random_loss=0.0, methods=None, burst=None, extra_one_way_ms=0.0)
+    return {name: dict(trace=path, random_loss=0.0, methods=None, burst=None, extra_one_way_ms=0.0,
+                      max_outage_ms=None)
             for name, path in config["traces"].items()}
 
 
@@ -502,9 +616,10 @@ def run(config, config_path, output):
     conditions = conditions_of(config)
     traces, links = {}, {}
     for name, c in conditions.items():
-        key = (c["trace"], c["extra_one_way_ms"])
+        key = (c["trace"], c["extra_one_way_ms"], c["max_outage_ms"])
         if key not in links:
-            links[key] = TraceLink(base / c["trace"], extra_one_way_ms=c["extra_one_way_ms"])
+            links[key] = TraceLink(base / c["trace"], extra_one_way_ms=c["extra_one_way_ms"],
+                                   max_outage_ms=c["max_outage_ms"])
         traces.setdefault(c["trace"], links[key] if c["extra_one_way_ms"] == 0 else TraceLink(base / c["trace"]))
     service_ms = config.get("service_ms", 10.0)
     manifest = dict(kind="isr_trace_simulation", label=LABEL, config=config, status="running",
@@ -532,7 +647,7 @@ def run(config, config_path, output):
                                                          horizon=backend.horizon, max_steps=max_steps)
             save()
             for trace_name, cond in conditions.items():
-                trace_link = links[(cond["trace"], cond["extra_one_way_ms"])]
+                trace_link = links[(cond["trace"], cond["extra_one_way_ms"], cond["max_outage_ms"])]
                 offsets = episode_offsets(trace_link.duration_ms, config["episodes"],
                                           max_steps * control_ms + 2000 + warmup_ms,
                                           config.get("offset_stride_s", 7.919) * 1000)
@@ -566,7 +681,9 @@ def run(config, config_path, output):
                                              control_ms=control_ms, service_ms=service_ms,
                                              s_min=spec.get("s_min", 4), predictor_spec=spec.get("predictor"),
                                              action_ranges=action_ranges, warmup_ms=warmup_ms,
-                                             adopt=spec.get("adopt", "compatible"))
+                                             adopt=spec.get("adopt", "compatible"), window=spec.get("window"),
+                                             server_prefix=spec.get("server_prefix", False),
+                                             hold=spec.get("hold", 0), early_backup=spec.get("early_backup", False))
                         replies = result.pop("replies")
                         append_replies(output / "replies.csv", (trace_name, method, task), episode, replies)
                         reply_stats.add((trace_name, method, task), replies)

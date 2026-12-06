@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "label": "SIMULATED: adoption rules for freshness-first FIS (server-held prefix, hold, early backup) vs serial; not live Wi-Fi (replication: new seeds and trace offsets)",
+  "base_dir": "..",
+  "conditions": {
+    "strong": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a"
+    },
+    "walk_cap200": {
+      "trace": "runs/final/packet-trace/walking/test/hallway-20261205-153003-504847Z/phase_a",
+      "max_outage_ms": 200
+    },
+    "burst20": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a",
+      "random_loss": 0.03,
+      "burst": 20
+    }
+  },
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander",
+    "mjc_walker"
+  ],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 1042,
+  "episodes": "all",
+  "offset_stride_s": 14.3,
+  "warmup_s": 5,
+  "control_ms": 20,
+  "service_ms": 10,
+  "methods": {
+    "SEQ_s1": {
+      "mode": "seq",
+      "s_min": 1,
+      "adopt": "newest"
+    },
+    "FIS_aw": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "newest"
+    },
+    "FIS_compat": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible"
+    },
+    "FIS_sp": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true
+    },
+    "FIS_sp_h3": {
+      "mode": "fis",
+      "s_min": 1,
+      "window": "adaptive",
+      "adopt": "compatible",
+      "server_prefix": true,
+      "early_backup": true,
+      "hold": 3
+    }
+  }
+}

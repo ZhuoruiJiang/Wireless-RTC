@@ -1,0 +1,44 @@
+{
+  "schema_version": 2,
+  "label": "SIMULATED: dry run of the live field comparison (tuned serial vs FIS + adaptive window); not live Wi-Fi",
+  "base_dir": "..",
+  "conditions": {
+    "strong": {
+      "trace": "runs/final/packet-trace/strong/test/strong-desk-20261205-070657-410793Z/phase_a"
+    },
+    "walking": {
+      "trace": "runs/final/packet-trace/walking/test/hallway-20261205-153003-504847Z/phase_a"
+    }
+  },
+  "tasks": [
+    "catcher_v3",
+    "hard_lunar_lander",
+    "mjc_walker"
+  ],
+  "checkpoint_dir": "checkpoints/24/policies",
+  "seed": 42,
+  "episodes": "all",
+  "offset_stride_s": 15,
+  "warmup_s": 5,
+  "control_ms": 20,
+  "service_ms": 10,
+  "methods": {
+    "SEQ_s1": {
+      "mode": "seq",
+      "s_min": 1,
+      "adopt": "newest"
+    },
+    "FIS_aw": {
+      "mode": "fis",
+      "s_min": 1,
+      "adopt": "newest",
+      "window": "adaptive"
+    },
+    "FIS_aw_compat": {
+      "mode": "fis",
+      "s_min": 1,
+      "adopt": "compatible",
+      "window": "adaptive"
+    }
+  }
+}

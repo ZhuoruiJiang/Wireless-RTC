@@ -40,7 +40,7 @@ def _load(path, flow):
                 continue
             raw = None if (r["note"] or not r["recv_ns"]) else int(r["recv_ns"]) - int(r["send_ns"])
             rows.append((int(r["send_ns"]), raw))
-    rows.sort()
+    rows.sort(key=lambda r: r[0])   # equal send times: do not compare None delays
     if not rows:
         return []
     t0 = rows[0][0]
@@ -59,7 +59,7 @@ def _window_minima(rows, n_windows):
 
 
 class TraceLink:
-    def __init__(self, phase_dir, rtt_scale=1.0, extra_one_way_ms=0.0):
+    def __init__(self, phase_dir, rtt_scale=1.0, extra_one_way_ms=0.0, max_outage_ms=None, bad_ms=100.0):
         phase_dir = Path(phase_dir)
         up = _load(phase_dir / "packets_up.csv", "1")
         down = _load(phase_dir / "packets_down.csv", "2")
@@ -97,6 +97,60 @@ class TraceLink:
                 delays.append(one_way if one_way <= MAX_DELAY_MS else None)
             self.send_ms[name], self.delays[name] = sends, delays
         self.source = str(phase_dir)
+        self.removed_ms = 0.0
+        if max_outage_ms is not None:
+            self._cap_outages(max_outage_ms, bad_ms)
+            self.source += f" (outages capped at {max_outage_ms:g} ms)"
+
+    def _cap_outages(self, cap_ms, bad_ms):
+        """Derived trace: every outage (a run of probes, in either direction, all lost or
+        delayed more than bad_ms) longer than cap_ms is cut down to cap_ms; time after a
+        cut moves earlier. The raw recording is not modified."""
+        intervals = []
+        for name in ("up", "down"):
+            sends, delays = self.send_ms[name], self.delays[name]
+            start = None
+            for t, d in zip(sends, delays):
+                bad = d is None or d > bad_ms
+                if bad and start is None:
+                    start = t
+                elif not bad and start is not None:
+                    intervals.append((start, t))
+                    start = None
+            if start is not None:
+                intervals.append((start, sends[-1]))
+        intervals.sort()
+        merged = []
+        for a, b in intervals:
+            if merged and a <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+        cuts = [(a + cap_ms, b) for a, b in merged if b - a > cap_ms]   # removed spans
+        starts = [a for a, _ in cuts]
+        before = [0.0]
+        for a, b in cuts:
+            before.append(before[-1] + b - a)
+
+        def remap(t):
+            """New time of trace time t; inside a removed span: the span's start."""
+            i = bisect.bisect_right(starts, t)
+            if i and t < cuts[i - 1][1]:
+                return cuts[i - 1][0] - before[i - 1]
+            return t - before[i]
+
+        for name in ("up", "down"):
+            new_sends, new_delays = [], []
+            for t, d in zip(self.send_ms[name], self.delays[name]):
+                i = bisect.bisect_right(starts, t)
+                if i and t < cuts[i - 1][1]:
+                    continue                              # sent inside a removed span
+                nt = remap(t)
+                new_sends.append(nt)
+                new_delays.append(None if d is None else max(0.5, remap(t + d) - nt))
+            self.send_ms[name], self.delays[name] = new_sends, new_delays
+        self.removed_ms = before[-1]
+        self.duration_ms -= self.removed_ms
 
     def fate(self, direction, t_ms):
         """Delay in ms for a packet sent at trace time t_ms, or None if lost.
