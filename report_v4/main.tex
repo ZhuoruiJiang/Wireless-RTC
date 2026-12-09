@@ -1,0 +1,262 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\usepackage{xcolor}
+\definecolor{bestbg}{HTML}{E3EEFF}
+\definecolor{bestfg}{HTML}{0B4DB8}
+\newcommand{\best}[1]{{\setlength{\fboxsep}{1.4pt}\colorbox{bestbg}{\textcolor{bestfg}{\textbf{#1}}}}}
+
+\newcommand{\pp}{\,pp}
+
+\begin{document}
+
+\title{FreshRTC: Pipelined Real-Time Chunking\\for Cloud-Hosted Robot Policies}
+
+\author{\IEEEauthorblockN{Tianrui Wang and Zhuorui Jiang}
+\IEEEauthorblockA{CS386W Wireless Networking, Final Project}}
+
+\maketitle
+
+\begin{abstract}
+As robot policies grow into large diffusion and vision-language-action models, they are increasingly hosted in the cloud, which puts the wireless network inside the robot's control loop. Real-Time Chunking (RTC) enables smooth asynchronous control for chunked policies by overlapping inference with execution and inpainting each new chunk onto a frozen prefix of committed actions. However, RTC sends one request at a time. We show that this serial loop runs out of actions every cycle once the response time exceeds half the duration of a chunk, even on a stable link, and that it limits how fresh the executed actions can be below that point. Sending a request every control tick removes both limits, but new chunks then continue a chunk the robot has already replaced: 89--99\% of switches were inconsistent in our live Wi-Fi runs. We present FreshRTC, which lets the server choose each chunk's prefix from its own newest chunk, checks that prefix on the robot, and carries each request on its own QUIC stream with sender backpressure. Over live campus Wi-Fi, FreshRTC keeps working past the half-chunk limit (30.2\% vs.\ 0.0\% task success with 30\,ms added each way), does better under 3\% packet loss (59.2\% vs.\ 46.3\%), and remains competitive on strong links.
+\end{abstract}
+
+\section{Introduction}
+
+Modern robot policies, such as diffusion policies~\cite{chi2023diffusion} and vision-language-action (VLA) models like $\pi_0$ and $\pi_{0.5}$~\cite{black2024pi0,pi2025pi05}, predict a \emph{chunk} of $H$ future actions from each observation~\cite{zhao2023act}, which the robot executes one per control period $\Delta t$. As these models grow, deployment is shifting from on-robot computers to cloud GPUs queried over the network. Once the policy runs in the cloud, wireless delay and loss sit inside the robot's real-time control loop.
+
+Real-Time Chunking (RTC)~\cite{black2025rtc} lets the robot keep executing the current chunk while the next one is computed. It fixes the first actions of the new chunk to the actions the robot will execute while waiting, so consecutive chunks connect without pauses or jumps. RTC was designed for local inference and sends one request at a time. Over a network, where the response time $R$ includes upload, inference and download, this causes two problems. First, once $R$ exceeds half a chunk, the robot runs out of actions every cycle and stalls, even on a stable link. Second, below that point, the robot switches chunks at most once per round trip, so it acts on older observations than necessary.
+
+Sending a new request every control tick (pipelining) solves both problems, but it breaks RTC's assumption that a new chunk continues the chunk being executed. With several requests in flight, the robot usually switches to newer replies before an older request returns, so that reply continues a chunk the robot has already replaced. In our live experiments, naive pipelining therefore performs worse than serial RTC on strong Wi-Fi. Packet loss adds a transport problem: on one ordered stream, a single lost packet delays every later request.
+
+We present \textbf{FreshRTC}, a request and transport design for remote RTC. Our contributions are:
+\begin{itemize}
+\item We characterize remote RTC by $\rho = R/(H\Delta t)$: serial RTC stalls once $\rho > 1/2$, while pipelining keeps the robot supplied up to $\rho \approx 1$ and gives fresher actions below $1/2$ (Section~\ref{sec:problem}).
+\item We design FreshRTC around a \emph{server-held prefix}: the server, which knows its newest chunk, chooses the prefix, and the robot checks it before switching. Independent QUIC streams and sender backpressure handle packet loss. We show when switches are guaranteed to be consistent and how loss can break this (Section~\ref{sec:method}).
+\item We evaluate FreshRTC and six variants over live campus Wi-Fi to cloud servers, under added delay, random loss and a weak-signal spot, together with a trace-driven simulator (Sections~\ref{sec:setup}--\ref{sec:results}).
+\end{itemize}
+
+\section{Background and Related Work}
+\label{sec:related}
+
+\subsection{How Real-Time Chunking Works}
+
+A chunking policy predicts actions $a_t,\dots,a_{t+H-1}$ from observation $o_t$, and the robot executes one action every control period $\Delta t$~\cite{zhao2023act,chi2023diffusion}. Waiting for each new chunk causes pauses, and switching to it naively causes jerky, out-of-distribution motion, because the new chunk ignores what the robot executed during inference. RTC~\cite{black2025rtc} solves this at inference time for flow and diffusion policies, without retraining. It predicts $d$, the number of ticks until the reply will arrive, and sends $o_t$ with the rest of the executing chunk. Pseudoinverse-guided inpainting during denoising freezes the first $d$ actions of the new chunk to the actions the robot will execute meanwhile, and an exponentially decaying soft mask blends the remaining overlap. The robot executes $s$ actions per chunk (set by a minimum spacing $s_{\min}$) and sends the next request only after adopting the previous reply, which requires $d \le s \le H - d$. Both supply and freshness are therefore tied to the response time.
+
+\subsection{Related Work}
+
+\textbf{Asynchronous chunk execution.} Temporal ensembling~\cite{zhao2023act} and bidirectional decoding, a closed-loop test-time resampling method~\cite{liu2025bid}, smooth chunk transitions at extra compute cost or by averaging across multimodal trajectories. SmolVLA~\cite{shukor2025smolvla} also executes chunks asynchronously, and training-time action conditioning~\cite{black2025ttrtc} removes RTC's inference-time guidance cost by conditioning the policy on the prefix during training. RTC and this follow-up assume low-latency local inference with at most one request in flight. We address network-dominated latency with many requests in flight, on the Kinetix benchmark~\cite{matthews2025kinetix} used by RTC.
+
+\textbf{Remote and networked robot control.} Cloud and fog robotics platforms such as FogROS2~\cite{ichnowski2023fogros2} manage compute offloading and network routing, and networked control theory analyzes stability under delay and packet drops~\cite{hespanha2007ncs}. We take remote inference as given and address the scheduling and transport problem of keeping chunked policies continuous over variable wireless links.
+
+\textbf{Freshness-first transport.} Age-of-information analysis~\cite{kaul2012aoi} shows that real-time control values the freshest update over reliable delivery of stale ones. Salsify~\cite{fouladi2018salsify} skips outdated video frames instead of queueing behind them, and QUIC~\cite{langley2017quic,rfc9000} provides independent, individually resettable streams without cross-request head-of-line blocking. We apply these ideas to action chunks and show that under random loss, sender backpressure outperforms timeout-based upload cancellation.
+
+\textbf{Wireless emulation.} Trace-driven record-and-replay (Mahimahi~\cite{netravali2015mahimahi}) and Linux \texttt{netem}~\cite{hemminger2005netem} enable reproducible delay and loss studies. We combine \texttt{netem} on live campus Wi-Fi with a simulator that replays packet traces recorded in our own live runs.
+
+\section{Problem}
+\label{sec:problem}
+
+Suppose a reply actually arrives $k = \lceil R/\Delta t \rceil$ ticks after its request; RTC's prediction $d$ is an estimate of $k$. A new chunk is planned from the observation at the request tick, so by the time it arrives its first $k$ actions are already in the past, and only $H - k$ actions are left to execute. We call $\rho = R/(H\Delta t) \approx k/H$ the response time measured in chunks.
+
+\textbf{Serial RTC stalls past half a chunk.} Serial RTC sends the next request only when a reply arrives, so the next reply comes $k$ ticks later. The $H - k$ remaining actions must last until then, which requires $H - k \ge k$. This is RTC's condition $d \le s \le H - d$ with $s = d = k$:
+\begin{equation}
+k \le \frac{H}{2}, \qquad \text{that is,} \quad \rho \lesssim \frac{1}{2}.
+\label{eq:serial}
+\end{equation}
+Otherwise the robot runs out of actions every cycle and stalls for $2k - H$ of every $k$ ticks. With $H = 8$, a 3-tick response leaves 5 actions to cover a 3-tick wait; a 5-tick response leaves only 3 actions for a 5-tick wait, so the robot stalls 2 of every 5 ticks (Fig.~\ref{fig:timeline}a). Performance therefore drops abruptly at $\rho = 1/2$ rather than gradually, and a better delay predictor cannot help, because it does not make replies arrive sooner.
+
+\textbf{Serial RTC limits freshness below it.} Even when it never stalls, serial RTC switches to a new chunk only once every $k$ ticks. A chunk requested at tick $t$ arrives at $t + k$ and runs until the next reply arrives at $t + 2k$, so its actions are executed $k$ to $2k-1$ ticks after the observation they were planned from (3.9 ticks on average on our strong Wi-Fi, where $k = 3$). Acting on newer observations improves task success~\cite{black2025rtc}.
+
+\textbf{Pipelining fixes both, if chunks connect.} If the robot sends a request every tick, a reply also arrives every tick. Each reply still has $H - k$ actions left, but it only needs to last one tick, so the robot is supplied as long as $k < H$ ($\rho < 1$), and every executed action is planned from an observation about $k$ ticks old (3.0 ticks on strong Wi-Fi). The catch is continuity. RTC fixes the start of each new chunk to the chunk the robot is executing when the request is sent. With a request every tick, the robot has switched chunks several times before that reply arrives. In Fig.~\ref{fig:timeline}b, reply $c_4$ is requested while the robot runs $c_1$, but arrives while it runs $c_3$, so $c_4$ continues a trajectory the robot never executed. We call a switch \emph{consistent} if the actions the new chunk assumed the robot would execute while waiting are the actions it actually executed; this switch is inconsistent.
+
+\textbf{Why short chunks.} As in RTC, we use Kinetix~\cite{matthews2025kinetix} policies with $H = 8$ and $\Delta t = 20$\,ms, so a chunk lasts 160\,ms and delay enters only through $\rho$. Adding 30\,ms each way gives $\rho \approx 0.65$; for a $\pi_0$-class robot with 1\,s chunks, the same $\rho$ corresponds to about 650\,ms, typical of cellular uplinks or distant GPUs receiving camera images.
+
+\section{FreshRTC Design}
+\label{sec:method}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth,page=1]{figures_v3.pdf}
+\caption{(a) With a 5-tick response ($> H/2 = 4$), serial RTC waits for each reply and stalls two of every five ticks, while pipelining keeps five requests in flight and supplies a chunk every tick. (b) With pipelining and a 3-tick response, reply $c_4$ is requested while $c_1$ runs and arrives while $c_3$ runs. A client-held prefix continues the replaced chunk $c_1$ (dashed box); a server-held prefix continues $c_3$, the server's newest chunk (solid box).}
+\label{fig:timeline}
+\end{figure*}
+
+\textbf{Pipelining and server arbitration.} The robot sends its newest observation every tick while fewer than $W$ requests are outstanding. $W \in [1, 8]$ starts at 2, grows by one after 10 ticks without a timeout (a request unanswered for $H$ ticks), and halves after a timeout. Each request predicts $d$ from the median of the last 8 response times, counting unanswered requests by their time waited so far, so the estimate rises during an outage. The server has one inference slot and no queue: it replies ``busy'' while computing and drops any request not newer than one it has already accepted, so inference always serves the freshest observation.
+
+\textbf{Server-held prefix.} When sending a request, the robot cannot know which chunk it will be executing when the reply arrives. If replies arrive in order, it will be executing the previous reply, which is exactly the newest chunk the server produced before starting this request. The server therefore builds the prefix from its own newest chunk, shifted to the request's observation tick, limits the frozen length to the steps that chunk still has, and returns the chunk's identifier with the reply.
+
+\textbf{Prefix check and backup.} Loss or reordering can still deliver a reply that continues a chunk the robot never adopted, for example when the previous reply was lost. The robot adopts a reply immediately only if its prefix identifier matches the executing chunk. Otherwise it keeps the reply as a backup (the newest one wins) and switches to it only when the executing chunk has at most $d + 1$ actions left, preferring a possible jump to a stall.
+
+\textbf{Independent streams.} On one ordered stream, a lost packet blocks every later request until it is retransmitted. FreshRTC sends each request and its reply on their own bidirectional QUIC stream~\cite{rfc9000}, so a loss delays only that request. Streams are reset in both directions when a newer reply is adopted or a request is older than $H$ ticks. With server-held prefixes, the server does not reset older replies itself, because a newer chunk may continue one that has not yet reached the robot.
+
+\textbf{Sender backpressure.} Our first version cancelled any upload not acknowledged within one QUIC probe timeout, to free the uplink for newer observations. Under 3\% loss this cancelled about 57\% of requests and made FreshRTC much worse than serial RTC. Cancelling an upload that has already left frees no capacity and discards requests that often needed one retransmission. Meanwhile, loss shrinks QUIC's congestion window, so uploads queue in the client's send buffer (10.8\,ms median, 29.8\,ms p90, vs.\ 0.8\,ms without loss). FreshRTC therefore never cancels uploads for being slow. While QUIC still holds unsent bytes from an earlier upload, the robot skips sending, and sends its newest observation once the buffer drains.
+
+\textbf{Does FreshRTC keep switches consistent?} Without loss, yes: if the executing chunk is consistent and a reply continues it within its $d$ frozen steps, switching to that reply is also consistent, so by induction every switch is. Loss breaks this in two ways. A reply lost or delayed on the downlink leaves the next reply continuing a chunk the robot never received; the prefix check catches this and keeps the reply as a backup. A correctly anchored reply that arrives late leaves its last steps only softly guided; the check does not catch this, and uplink loss can cause only this case. Either error is bounded, because every chunk comes from a real observation and expires after $H$ ticks. Section~\ref{sec:continuity} measures both.
+
+\textbf{Implementation.} Both sides use \texttt{aioquic} in Python. The laptop runs Kinetix physics and the 20\,ms control loop; physics never pauses, and the robot executes a zero action when no chunk is available. The server runs JAX flow-policy inference (about 12\,ms) on a 4-vCPU cloud instance. Both sides log every datagram, which gives exact packet traces of each run.
+
+\section{Experimental Setup}
+\label{sec:setup}
+
+\textbf{Tasks and networks.} We use pretrained flow policies for three Kinetix tasks (\texttt{catcher\_v3}, \texttt{hard\_lunar\_lander}, \texttt{mjc\_walker}). Two independent setups (Setup 1 and 2) each connect a laptop over stationary campus Wi-Fi (5 and 6\,GHz) to a cloud server in Dallas (22--27\,ms base RTT). On the server, \texttt{netem}~\cite{hemminger2005netem} adds 15, 30 or 45\,ms of delay each way, or 3\% random loss each way. We also test a weak-signal spot (RSSI about $-78$\,dBm).
+
+\textbf{Methods.} Table~\ref{tab:methods} lists the seven variants. All use one-tick request spacing and the median predictor above, except Original RTC, which predicts inference time only.
+
+\begin{table*}[t]
+\caption{Evaluated variants. The three ``w/o'' variants each remove a part of FreshRTC.}
+\label{tab:methods}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llllll@{}}
+\toprule
+Variant & Schedule & Delay estimate & Transport & Reply adoption & Prefix source \\
+\midrule
+Original RTC & Serial & Inference only & Single stream & Blocking & Client \\
+Serial-RTT (baseline) & Serial & Full response & Single stream & Blocking & Client \\
+Naive Pipeline & Pipelined & Full response & Shared stream & Adopt newest & Client \\
+w/o Multi-Stream & Pipelined & Full response & Shared stream & Prefix check & Server \\
+w/o Server \& Match & Pipelined & Full response & Per-request & Adopt newest & Client \\
+w/o Server Prefix & Pipelined & Full response & Per-request & Prefix check & Client \\
+FreshRTC & Pipelined & Full response & Per-request & Prefix check & Server \\
+\bottomrule
+\end{tabular*}
+\par\vspace{3pt}\raggedright\footnotesize
+\textit{Per-request}: one QUIC stream per request, with resets and sender backpressure. \textit{Prefix check}: adopt only replies that continue the executing chunk; keep others as a backup.
+\end{table*}
+
+\textbf{Paired evaluation and metrics.} Wireless conditions drift between sessions, so within each run the methods take turns on the same task and seed (25--50 pairs per task, 75--150 per run), and we compare only paired episodes. We report task success, wins and losses (pairs solved by only one method), stall ticks (ticks with no action), the age of the observation behind each executed action, and inconsistent switches (switches to a chunk whose prefix continues a chunk other than the executing one).
+
+\textbf{Trace-driven simulator.} To compare all variants under identical packet fates, we replay the recorded live packet traces through real \texttt{aioquic} connections, in the style of Mahimahi~\cite{netravali2015mahimahi}, with 180 pairs per condition. Without loss it matches live runs closely (stalls within 0--3\pp). Under 3\% loss it underestimates tail latency (p90 RTT 29--36\,ms vs.\ 61--68\,ms live) because it does not reproduce send-buffer queueing, so we evaluate loss only live.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Response time sets three regimes}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,page=2]{figures_v3.pdf}
+\caption{Task success vs.\ median serial response time for Serial-RTT (orange) and FreshRTC (blue). Filled: 12 live runs (strong Wi-Fi and added delay); hollow: simulator. Dashed lines: half a chunk (80\,ms) and a full chunk (160\,ms).}
+\label{fig:response}
+\end{figure}
+
+\begin{table}[t]
+\caption{Live Serial-RTT (S) vs.\ FreshRTC (F) in every run}
+\label{tab:main}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & Resp. & \multicolumn{2}{c}{Success (\%)} & Pairs & Stall (\%) & Age (ticks) \\
+Run & (ms) & S & F & F/S & S/F & S/F \\
+\midrule
+Strong Wi-Fi 1 & 44 & 66.7 & \best{84.0} & 19/6 & 0.0/0.0 & 3.9/3.0 \\
+Strong Wi-Fi 2 & 47 & 67.8 & \best{81.1} & 21/9 & 0.1/1.9 & 3.9/3.0 \\
+Strong Wi-Fi 3 & 43 & 67.8 & \best{80.0} & 22/11 & 0.0/0.8 & 3.9/3.0 \\
+Strong Wi-Fi 4 & 45 & 72.7 & \best{90.0} & 34/8 & 0.7/0.2 & 3.8/2.5 \\
+Strong Wi-Fi 5 & 40 & 83.3 & \best{93.3} & 4/1 & 0.0/0.0 & 3.1/2.2 \\
+Strong Wi-Fi 6 & 40 & \best{85.6} & 78.9 & 5/11 & 0.0/1.5 & 3.0/2.9 \\
+\quad\emph{all 6} & & 73.0 & \best{84.2} & 105/46 & 0.1/0.7 & 3.7/2.8 \\
+\midrule
++15\,ms & 70 & 60.0 & \best{66.7} & 18/13 & 0.4/0.1 & 5.3/4.0 \\
+\midrule
++30\,ms 1 & 104 & 0.0 & \best{24.0} & 18/0 & 63.6/5.5 & 5.8/5.8 \\
++30\,ms 2 & 104 & 0.0 & \best{25.6} & 23/0 & 63.3/4.7 & 5.8/5.8 \\
++30\,ms 3 & 106 & 0.0 & \best{37.3} & 28/0 & 63.4/4.9 & 5.8/5.3 \\
++30\,ms 4 & 105 & 0.0 & \best{34.7} & 26/0 & 63.4/3.7 & 5.8/5.2 \\
+\quad\emph{all 4} & & 0.0 & \best{30.2} & 95/0 & 63.4/4.7 & 5.8/5.5 \\
+\midrule
++45\,ms & 132 & 2.7 & \best{8.0} & 6/2 & 81.3/17.2 & 5.6/6.4 \\
+\midrule
+3\% loss 1 & 50 & 50.0 & 50.0 & 14/14 & 7.4/4.5 & 4.3/4.1 \\
+3\% loss 2 & 57 & 38.7 & \best{70.7} & 29/5 & 10.0/2.9 & 4.5/3.7 \\
+3\% loss 3 & 47 & 48.9 & \best{58.9} & 23/14 & 5.4/2.6 & 4.4/3.9 \\
+\quad\emph{all 3} & & 46.3 & \best{59.2} & 66/33 & 7.6/3.4 & 4.4/3.9 \\
+\midrule
+Weak spot & 47 & 68.9 & \best{74.4} & 18/13 & 7.7/11.7 & 4.0/3.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[!t]
+\caption{Task success (\%) of all variants in every condition}
+\label{tab:ladder}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+ & Original & Serial- & Naive & w/o Multi- & w/o Server & w/o Server & \\
+Condition & RTC & RTT & Pipeline & Stream & \& Match & Prefix & FreshRTC \\
+\midrule
+Live, strong (Setup 1, early) & 66.7 & 67.8 & 63.3 & 78.9 & 58.9 & -- & \best{81.1} \\
+Live, strong (Setup 1) & 65.6 & 67.8 & 61.1 & \best{82.2} & 58.9 & 54.4 & 80.0 \\
+Live, strong (Setup 2) & -- & 85.6 & 75.6 & \best{86.7} & -- & 67.8 & 78.9 \\
+Live, +30\,ms (Setup 1) & 0.0 & 0.0 & 13.3 & 23.3 & 14.4 & 12.2 & \best{25.6} \\
+Live, 3\% loss (Setup 1) & 45.6 & \best{50.0} & 25.6 & 16.7 & 37.8 & 43.3 & \best{50.0} \\
+Live, 3\% loss (Setup 2) & -- & 48.9 & 40.0 & 43.3 & -- & 46.7 & \best{58.9} \\
+Live, weak spot (Setup 1) & 58.9 & 68.9 & 63.3 & 73.3 & 47.8 & -- & \best{74.4} \\
+\midrule
+Sim, strong (51\,ms) & 62.2 & 72.8 & 60.0 & \best{86.7} & 60.0 & 58.9 & \best{86.7} \\
+Sim, +15\,ms (81\,ms) & 0.0 & 0.0 & 33.9 & \best{58.3} & 33.9 & 31.7 & \best{58.3} \\
+Sim, +30\,ms (111\,ms) & 0.6 & 0.6 & 16.1 & \best{27.2} & 16.1 & 13.9 & \best{27.2} \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+Table~\ref{tab:main} lists every live run, with a pooled row for each condition run more than once. Fig.~\ref{fig:response} and Table~\ref{tab:main} confirm the regimes predicted by (\ref{eq:serial}). Below half a chunk, both methods stay supplied. Past it, Serial-RTT collapses: in all four live runs at +30\,ms (104--106\,ms, $\rho \approx 0.65$), it stalls 63\% of the time and solves no episode, while FreshRTC stalls 3.7--5.5\% of the time and solves 24.0--37.3\% (95 vs.\ 0 pairs). The simulator shows the same cliff at 81\,ms (0.0\% vs.\ 58.3\%; Table~\ref{tab:ladder}). Near a full chunk (132--141\,ms), both fail.
+
+On strong Wi-Fi, where Serial-RTT does not stall, FreshRTC is ahead in five of six runs. Its advantage comes from freshness: in runs 1--4 (43--47\,ms), Serial-RTT's executed observations are 3.8--3.9 ticks old versus 2.5--3.0 for FreshRTC, and FreshRTC gains 12--17\pp. In the two fastest runs (40\,ms), Serial-RTT's observations are only about 3 ticks old; FreshRTC gains 10\pp\ in run 5 and trails in run 6 (78.9\% vs.\ 85.6\%). Under 3\% loss, FreshRTC is ahead in two runs and ties in one, and cuts stalls from 5.4--10.0\% to 2.6--4.5\%. At the weak spot, normal latency stayed low (32\,ms median RTT), but 14 outages longer than 1\,s in 26 minutes (up to 20.5\,s) decided which episodes failed, so we draw no conclusion there.
+
+\subsection{Pipelining works only when chunks connect}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth,page=3]{figures_v3.pdf}
+\caption{Why pipelining needs a server-held prefix (strong Wi-Fi, $\rho \approx 0.3$). All pipelined variants execute equally fresh actions (b), but client-held prefixes make nearly every switch inconsistent (a), and success follows consistency rather than freshness (c). Filled: simulator (180 episodes); hollow: live run (90 episodes).}
+\label{fig:mechanism}
+\end{figure*}
+
+Fig.~\ref{fig:mechanism} explains why naive pipelining loses on strong links. All pipelined variants switch almost every tick and reduce observation age from 3.9 to 3.0 ticks. With a client-held prefix, however, 98.9\% of live switches continue a chunk the robot has already replaced (88.9--98.9\% across live runs). Adding the prefix check alone does not help: almost no client-prefix reply passes it (1.1 of 95.9 switches per episode), so the robot falls back to backups that are inconsistent anyway. With a server-held prefix, inconsistent switches drop to 0.0\% without loss. Success follows consistency: client-prefix variants fall 7--13\pp\ below Serial-RTT on strong Wi-Fi, while server-prefix variants rise 12--14\pp\ above it. Inconsistent switches do not cause larger single-step jumps; instead, the robot executes actions planned as the continuation of a trajectory it never took.
+
+\subsection{Each part fixes a different failure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth,page=4]{figures_v3.pdf}
+\caption{Adding one part at a time (live, 90 pairs per bar; whiskers: 95\% Wilson intervals). (a) Strong Wi-Fi: pipelining alone hurts until the server-held prefix restores continuity (+21.1\pp). (b) +30\,ms: pipelining rescues control (+13.3\pp) and the server prefix adds +10.0\pp. (c) 3\% loss: independent streams remove head-of-line blocking (+33.3\pp).}
+\label{fig:ladder}
+\end{figure*}
+
+Fig.~\ref{fig:ladder} adds the parts one at a time, and Table~\ref{tab:ladder} gives all variants in every condition. Each live cell has 90 paired episodes and each simulated cell 180; ``--'' marks a variant not run in that condition, and the best variant in each row is highlighted.
+\begin{itemize}
+\item \textbf{Pipelining alone} (Serial-RTT $\to$ Naive Pipeline) lowers success in all six live runs below 80\,ms ($-5.6$ to $-24.4$\pp) and helps only past the cliff (+13.3\pp\ at +30\,ms, 12 vs.\ 0 pairs).
+\item \textbf{The server-held prefix} provides most of the gain. FreshRTC vs.\ w/o Server Prefix, which differ only in this part, is positive in all five live comparisons (+6.7 to +25.6\pp; 114 vs.\ 52 pairs) and in all three simulated conditions (+13.3 to +27.8\pp). The prefix check without it does not help ($-4.4$ to $+5.6$\pp\ live).
+\item \textbf{Independent streams} make no difference without loss. Under 3\% loss they add +33.3\pp\ (Setup 1) and +15.6\pp\ (Setup 2), 57 vs.\ 13 pairs, cutting stalls from 26.6\% to 4.5\% and from 15.0\% to 2.6\%.
+\item \textbf{Backpressure} replaced upload cancellation: with cancellation, FreshRTC trailed Serial-RTT under loss in both live runs (22.7\% vs.\ 44.0\%, 21.3\% vs.\ 60.0\%) and stalled 45.5--51.0\% of the time.
+\item \textbf{Full-response prediction} (Original RTC $\to$ Serial-RTT) adds +10.6\pp\ on the simulated strong trace and +2.2 to +10.0\pp\ live.
+\end{itemize}
+
+\subsection{How often loss breaks continuity}
+\label{sec:continuity}
+
+We check the two conditions from Section~\ref{sec:method} on every switch of the Setup 1 loss run. 3.0\% of FreshRTC switches went to a backup with a wrong prefix, almost always because the earlier reply was delayed rather than lost. Late replies with the right prefix are more common. Counting both, 52.4\% of FreshRTC switches had at least one assumed step not guaranteed to match execution (1.05 steps per switch on average), compared with 25.6\% (0.43) for Serial-RTT and 94.3\% (2.80) for Naive Pipeline. Most gaps are short: of 3.75 assumed steps per switch, 23.5\% of switches leave one step uncovered, 15.3\% two, and 13.5\% three or more. In the common late case, an uncovered step is still softly guided toward the executed actions. Wrong-prefix switches are worse (2.39 of 3.77 steps) but rare. The task barely suffers: FreshRTC ties Serial-RTT in this run (50.0\%) and leads in the other two loss runs while stalling about half as often. FreshRTC thus trades brief, bounded gaps in continuity for fewer stalls.
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+FreshRTC helps most where our analysis predicts: between half a chunk and a full chunk of delay, and under packet loss. Below half a chunk, it gains about one tick of freshness. Several limits remain. The robot is simulated, although the network, server and 20\,ms clock are real. Delay and loss were added with \texttt{netem}, and real Wi-Fi loss is often burstier. Strong-link results vary between runs, which we address with paired episodes and per-run results. The adaptive window was not ablated on its own. Under loss, FreshRTC bounds the mismatch between assumed and executed actions but does not prevent it, and since we did not log action values, we cannot measure how large it was in action space. Part of this mismatch comes from our transport: server-held prefixes chain the replies, so the downlink should deliver them in order, while requests stay on independent streams. We instead use one stream per request in both directions and rely on the prefix check; the wrong-prefix switches in Section~\ref{sec:continuity} come from replies that overtook a delayed earlier one. An ordered downlink would remove them at the cost of head-of-line blocking, which the actions left in the executing chunk can usually absorb. Our w/o Multi-Stream variant orders both directions, so it does not test this; we leave it to future work. Finally, outages longer than a chunk need longer chunks or a local fallback policy.
+
+\section{Conclusion}
+
+Serial RTC stops working once the response time exceeds half a chunk, and limits action freshness below that. Pipelining requests every tick removes both limits, but only if each new chunk continues the chunk the robot is running. FreshRTC achieves this by letting the server hold the prefix and the robot check it, and it handles packet loss with independent QUIC streams and sender backpressure.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
