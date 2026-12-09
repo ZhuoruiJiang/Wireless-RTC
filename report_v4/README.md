@@ -9,4 +9,4 @@ A concise rewrite of version 3 with the same motivation, plus a correctness argu
 - Continuity numbers (Section VI-D) come from the Setup 1 live loss run `ablation7-netem-loss3`, using `requests.csv` and `server_requests.csv`.
 - The discussion notes a known transport limitation: server-held prefixes chain the replies, so the downlink should deliver them in order; this version uses one stream per request in both directions.
 
-`main.pdf` is not included; compile `main.tex` with `refs.bib` and `figures_v3.pdf` (for example on Overleaf).
+`main.pdf` is the Overleaf build of `main.tex` with `refs.bib` and `figures_v3.pdf`.
